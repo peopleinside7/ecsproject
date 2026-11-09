@@ -1,0 +1,98 @@
+# CLAUDE.md — ECS 인력 가동 맵 작업 규칙서
+
+> Claude Code는 이 저장소에서 작업을 시작할 때 **매번 이 파일을 먼저 읽는다.**
+> 상충하면 이 파일 → `docs/ECS_인력가동맵_PRD_v1.1.html` → 기획서 v0.3 순서로 따른다.
+> 대화 언어는 한국어. 코드 · 명령 · 파일 경로 · 고유명사만 원문.
+
+---
+
+## 0. 가장 중요한 두 가지
+
+1. **버전 관리가 최우선이다.** 모든 변경은 기록되고, "vX.Y.Z로 돌려줘"면 그 시점으로 되돌릴 수 있어야 한다.
+2. **대화창에서 요청한 것만 작업한다.** 기존 화면 · 규칙 · 디자인을 마음대로 바꾸지 않는다. 구조를 안 바꾸는 작은 수정만 허용하고 반드시 보고한다.
+
+---
+
+## 1. 이 앱이 무엇인가 (한 줄)
+
+팀장 12명이 각자 회사 구글 계정으로 쓰는 주간회의 구글시트(양식 그대로, 매주 덮어쓰기) → 강현주 차장 계정의 **보고용 시트**가 수요일 10:30 자동 정제 → 같은 계정의 **대시보드 웹앱** → 링크로 대표님 · 팀장 열람. 외부 서비스 0개, 비용 0원. (PRD 2장)
+
+**이 저장소**는 그 정제 규칙(`parse.js`)과 대시보드 화면을 만들고 검사하는 곳이다. 로컬 프로토타입은 엑셀을 올려 브라우저(localStorage)에 저장하고, 같은 `parse.js`를 Apps Script에 그대로 올린다(STEP 3).
+
+---
+
+## 2. 버전 관리 규칙
+
+### 2.1 `build/VERSION` 한 곳. PATCH(수정) · MINOR(새 기능 · 화면) · MAJOR(저장 구조 호환 깨짐, 사용자 승인)
+
+### 2.2 작업이 끝날 때마다 5단계
+```
+① build/VERSION 올리기
+② cd build && python3 assemble.py --demo     # dist/index.html + releases/ECS_MAP_<버전>_demo.html
+③ tests/run_all.sh                           # ALL PASS 아니면 커밋하지 않는다
+④ CHANGELOG.md 맨 위에 항목 (요청 · 바꾼 것 · 함께 고친 것 · 검사 · 되돌리기)
+⑤ git add -A && git commit -m "vX.Y.Z: <요약>" && git tag vX.Y.Z
+```
+### 2.3 되돌리기 — `git tag backup/before-restore-<시각>` → `git checkout vX.Y.Z -- build/ tests/ tools/` → 새 PATCH 번호 → 빌드 · 검사 → 커밋 · 태그. `reset --hard` · 강제 push · 태그 삭제 금지. 브라우저 데이터는 git에 없으니 되돌리기 전 [운영자 › 보고용 내보내기]를 안내한다.
+
+---
+
+## 3. 작업 범위 규칙
+1. 요청을 번호로 나눠 순서대로 처리 · 보고.  2. 요청 밖은 손대지 않는다.  3. 같은 화면 안의 오타 · 정렬 · 명백한 버그와 요청에 꼭 필요한 연결만 허용 → CHANGELOG "함께 고친 것".
+4. **먼저 물어볼 것**: 저장 구조(`M.S`) 변경, 정제 규칙(PRD 5장 · R1~R12) 변경, 화면 IA(탭) 변경, 토큰(`tokens.css`) 값, 데이터 지우는 동작, 외부 서비스 연결.
+5. 원인부터 찾는다.  6. 최소 편집.  7. 검사 없이 "고쳤다"고 하지 않는다 — `tests/run_all.sh` ALL PASS 후에만. 새로 고친 것은 그것을 재는 검사를 함께 추가한다.
+
+### 확정된 결정 (강현주 차장 · 2026-11-06 · 11-09)
+| 항목 | 결정 |
+|---|---|
+| 원본 시트 양식 | **바꾸지 않는다.** 통일 양식 배포 없음 |
+| 작성 계정 | 팀장 각자 회사 Gmail. 원본은 회사 계정 + 링크면 편집 가능(현행 유지). 앱은 원본을 **읽기만** |
+| 예비 인력 | 전체리스트 R계열(관리자 제외) − 이번 주 시트에 이름 없는 사람. 영업(A·B) · 관리(F·P) 제외. 이름 없는 양식(R5)은 판정불가 |
+| 상태 | 키워드 판정 + 운영자 덮어쓰기 우선 |
+| 오래된 시트 | R1(2022) · R31(2025) · R7(날짜 없음)도 그대로 읽어 보여 준다. "미갱신" 배지만 |
+| 열람 | 강현주 차장 · 팀장(전체 열람) · 대표. 구글 로그인 허용 목록 |
+| 갱신 | 매주 수요일 10:00 마감 → 10:30 자동 |
+| 2차 | 탭③ 파견 추천 · 스킬 · P2 충원 카드 · 타임라인 |
+| 금액 | ERP 탭 읽지 않음, 본문 금액 표현 `[금액]`으로 가림 |
+
+---
+
+## 4. 프로젝트 구조
+```
+ecs-map/
+├─ CLAUDE.md · CHANGELOG.md · README.md
+├─ docs/   PRD v1.1(html) · 기획서 v0.3(md, 사용자 폴더)
+├─ build/  VERSION · assemble.py(--demo: 익명화 엑셀 내장) · tokens.css · app.css · fonts.css · vendor/xlsx.mini.min.js
+│   └─ src/  parse.js(정제 규칙, 순수 함수 — Apps Script와 공유) → app_core.js(상태 · 저장 · 엑셀 읽기) → app_ui.js(화면) → app_bind.js(이벤트, 마지막)
+├─ tests/  run_all.sh · parse_test.js(규칙 수치) · ui_test.js(화면 · 저장소 판정) · fixtures/weekly_anon.xlsx(익명화 주간회의, 검사 기준)
+├─ tools/  parse_weekly.py(파이썬 검증 원형, 참고용)
+├─ dist/index.html(빌드, git 제외) · releases/(버전별 사본)
+└─ apps_script/ (STEP 3 예정) Code.gs · parse.js 복사 · index.html
+```
+
+| 모듈 | 하는 일 |
+|---|---|
+| parse.js | 시트 유형 A~E 인식 · 항목 분리 · 프로젝트/담당자/상태/사업영역 추출 · 표준명 사전 적용 · 예비 인력 · 팀 가동률 · KPI. **브라우저 · node · Apps Script에서 같은 파일** |
+| app_core.js | `M.S` 상태(weeks · dict · overrides · settings · log) · localStorage · `M.commit`(저장 뒤에만 성공) · 엑셀 → 그리드(ERP 제외, 날짜 셀 → YYYY-MM-DD) · 주차 스냅샷 |
+| app_ui.js | 상단 바 · KPI 4 · 차트 2(막대 · 도넛 SVG) · 필터 · 탭(프로젝트 · 예비 · 파견(2차, 비활성) · 운영자) · 모달 |
+| app_bind.js | 이벤트 위임 · 파일 올리기/끌어놓기 · 데모 · 사전 등록 · 다시 정제 · 보고용 7탭 엑셀 내보내기 |
+
+---
+
+## 5. 반드시 지킬 것
+- **정제 규칙 수치는 검사로 고정** — `parse_test.js`: 유형 12/12 · 항목 235 · 매칭 91 · 미확인 3 · 타팀 12 · 예비 47/20 · R5 판정불가 · 미갱신 R1 R31 R7 · [고객사018] 5개 팀. 규칙을 바꾸면 수치도 같이 바꾸고 CHANGELOG에 이유를 적는다.
+- **원문은 고치지 않는다(R7).** 요약만 만든다. 금액은 가린다(R11).
+- **`parse.js`는 순수 함수.** DOM · localStorage · XLSX를 쓰지 않는다 — Apps Script에 그대로 올라가야 한다.
+- **색은 `tokens.css` 변수만.** 이모지 아이콘 금지(인라인 SVG `ICON`). 한 화면에 `btn-primary`는 하나.
+- **실명 · 실제 고객사명을 코드 · 문서 · 검사에 쓰지 않는다.** 검사 데이터는 익명화본(`[인력NN]` · `[고객사NN]`). `assemble.py`가 `tools/pii_names.txt`(있으면)와 대조한다.
+- **판정은 화면이 아니라 저장소.** 검사는 버튼을 누른 뒤 `localStorage['ecs_map_v1']`을 본다.
+- **"저장됐다"는 저장이 끝난 뒤에만.** 되돌릴 수 없는 동작은 `M.commit` 안에서.
+
+## 6. 자주 쓰는 명령
+```bash
+cd build && python3 assemble.py --demo   # 데모 빌드(익명화 엑셀 내장) → dist/index.html
+cd build && python3 assemble.py          # 데이터 없는 빌드(배포 · 강현주 차장 실제 엑셀용)
+tests/run_all.sh                         # 전체 검사 — ALL PASS 여야 완료
+node tests/parse_test.js                 # 규칙만
+python3 -I tools/parse_weekly.py <엑셀> out   # 파이썬 원형으로 교차 확인
+```

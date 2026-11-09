@@ -1,0 +1,15 @@
+/* tokens.css — 인력 가동 맵 디자인 토큰 (가안: 남색 상단 바 + 흰 카드, ECS Campus 틸을 강조색으로). 색은 여기만. */
+:root{
+  --navy:#0F2A3F; --navy-2:#163A55;
+  --brand:#0D807C; --brand-s:#0A6662; --brand-bright:#17BDB7; --brand-soft:#E6F4F2; --brand-tint:#E6FAF9; --brand-line:#C9E3DF;
+  --accent:#BA5722; --accent-soft:#FCEFE8;
+  --bg:#F3F6F5; --card:#FFFFFF; --muted:#EEF2F1; --muted-2:#FAFBFA; --border:#E1E6E4; --border-i:#CFD6D4;
+  --tx:#1F2726; --tx2:#5E6866; --tx3:#8A9492;
+  --ok:#1A7A50; --ok-s:#E7F5EE; --warn:#A8741F; --warn-s:#FBF4E4; --danger:#B4353E; --danger-s:#FBECEC; --info:#3F5FBF; --info-s:#EEF1FB; --gray-s:#ECEFEE;
+  --c1:#0D807C; --c2:#3F5FBF; --c3:#17BDB7; --c4:#2E9E6B; --c5:#E09A2B; --c6:#8A9492;
+  --sans:"Pretendard","Malgun Gothic",-apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;
+  --head:"Paperlogy","Pretendard",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Consolas,"D2Coding",monospace;
+  --r:8px; --r-md:10px; --r-lg:12px; --r-xl:16px; --r-pill:999px;
+  --sh:0 1px 3px rgba(15,42,63,.06); --sh-md:0 4px 14px rgba(15,42,63,.10); --sh-lg:0 12px 40px rgba(15,42,63,.18);
+}
