@@ -1,15 +1,17 @@
-/* tokens.css — 인력 가동 맵 디자인 토큰 (가안: 남색 상단 바 + 흰 카드, ECS Campus 틸을 강조색으로). 색은 여기만. */
+/* tokens.css — 인력 가동 맵 디자인 토큰 v0.2 (dribbble HR Workforce Analytics 벤치마킹: 라벤더 보라 주색 · 연회색 바탕 · 흰 카드). 색은 여기만. */
 :root{
-  --navy:#0F2A3F; --navy-2:#163A55;
-  --brand:#0D807C; --brand-s:#0A6662; --brand-bright:#17BDB7; --brand-soft:#E6F4F2; --brand-tint:#E6FAF9; --brand-line:#C9E3DF;
-  --accent:#BA5722; --accent-soft:#FCEFE8;
-  --bg:#F3F6F5; --card:#FFFFFF; --muted:#EEF2F1; --muted-2:#FAFBFA; --border:#E1E6E4; --border-i:#CFD6D4;
-  --tx:#1F2726; --tx2:#5E6866; --tx3:#8A9492;
-  --ok:#1A7A50; --ok-s:#E7F5EE; --warn:#A8741F; --warn-s:#FBF4E4; --danger:#B4353E; --danger-s:#FBECEC; --info:#3F5FBF; --info-s:#EEF1FB; --gray-s:#ECEFEE;
-  --c1:#0D807C; --c2:#3F5FBF; --c3:#17BDB7; --c4:#2E9E6B; --c5:#E09A2B; --c6:#8A9492;
+  --navy:#1D1D2B; --navy-2:#2B2B40;
+  --brand:#7C5CFC; --brand-s:#6243E0; --brand-bright:#9B83FF; --brand-soft:#F0ECFF; --brand-tint:#F3F0FF; --brand-line:#DDD5FF;
+  --accent:#F59E0B; --accent-soft:#FEF3DC;
+  --bg:#F5F6FA; --card:#FFFFFF; --muted:#F1F2F7; --muted-2:#F8F9FC; --border:#ECEDF3; --border-i:#DCDEE8;
+  --tx:#1D1D2B; --tx2:#6B6E85; --tx3:#9A9DB3;
+  --ok:#16A34A; --ok-s:#E8F8EF; --warn:#D97706; --warn-s:#FEF3DC; --danger:#E5484D; --danger-s:#FDECEC; --info:#3B82F6; --info-s:#EAF2FF; --gray-s:#EEEFF4;
+  --c1:#7C5CFC; --c2:#34C38F; --c3:#4A8CF7; --c4:#F4A742; --c5:#F0707A; --c6:#C7C9D9;
+  --k1:#7C5CFC; --k1-s:#F0ECFF; --k2:#22C55E; --k2-s:#E8F8EF; --k3:#3B82F6; --k3-s:#EAF2FF; --k4:#F59E0B; --k4-s:#FEF3DC;
   --sans:"Pretendard","Malgun Gothic",-apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;
   --head:"Paperlogy","Pretendard",sans-serif;
   --mono:ui-monospace,SFMono-Regular,Consolas,"D2Coding",monospace;
-  --r:8px; --r-md:10px; --r-lg:12px; --r-xl:16px; --r-pill:999px;
-  --sh:0 1px 3px rgba(15,42,63,.06); --sh-md:0 4px 14px rgba(15,42,63,.10); --sh-lg:0 12px 40px rgba(15,42,63,.18);
+  --r:10px; --r-md:12px; --r-lg:16px; --r-xl:20px; --r-pill:999px;
+  --sb-w:236px; --sb-w-r:72px; --hd-h:68px;
+  --sh:0 1px 2px rgba(29,29,43,.04),0 1px 8px rgba(29,29,43,.04); --sh-md:0 6px 20px rgba(124,92,252,.10); --sh-lg:0 16px 48px rgba(29,29,43,.16);
 }

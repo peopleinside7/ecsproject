@@ -9,7 +9,8 @@ demo = '--demo' in sys.argv
 ORDER = ['parse.js', 'app_core.js', 'app_ui.js', 'app_bind.js']   # 의존성 순서 — 바꾸지 말 것
 rd = lambda p: open(os.path.join(B, p), encoding='utf-8').read()
 css = rd('fonts.css') + '\n' + rd('tokens.css') + '\n' + rd('app.css')
-js = 'var MAP = {}; MAP.VER = %s; MAP.DEMO = %s;\n' % (json.dumps(ver), 'true' if demo else 'false')
+logo = base64.b64encode(open(os.path.join(B, 'img', 'ecs_logo.png'), 'rb').read()).decode()   # ecstel.co.kr 정식 로고
+js = 'var MAP = {}; MAP.VER = %s; MAP.DEMO = %s; MAP.LOGO = "data:image/png;base64,%s";\n' % (json.dumps(ver), 'true' if demo else 'false', logo)
 for m in ORDER:
     src = rd('src/' + m)
     chk = os.path.join(ROOT, '.build_check.js'); open(chk, 'w', encoding='utf-8').write(src)

@@ -4,6 +4,24 @@
 
 ---
 
+## v0.2.0 — 2026-11-09 · 좌측 사이드바 + ECS 정식 로고 + dribbble 룩
+
+**요청**: ① 탭 목록을 좌측으로(ECS Campus 사이드바 벤치마킹) ② 로고를 ecstel.co.kr 정식 로고로 ③ 색상·아이콘·막대·도넛을 dribbble HR Workforce Analytics(메인) · People & Culture(상세)에 가깝게. 주색은 dribbble 보라 그대로, 로고만 ECS 원본(A안).
+
+**바꾼 것**
+- `tokens.css` — 보라 주색 `#7C5CFC`, 연회색 바탕 `#F5F6FA`, KPI 틴트 4색(k1~k4), 차트 6색, 모서리·그림자 재정의. 사이드바 폭 변수.
+- `app.css` — `.shell`(사이드바 + 본문) 레이아웃, `.sb` 메뉴(선택 = 보라 채움, ≤1100px 아이콘 레일 72px, ≤700px 가로 바), 흰 상단 바, KPI(아이콘 사각 + 숫자 + 증감), 알약형 막대(연보라 트랙 + Y축), 링 도넛, 점 배지, 표·모달·예비 카드(이니셜 아바타) 재스타일.
+- `app_ui.js` — `sidebar()` 추가, 상단 탭 줄 제거, 인사 줄(탭 제목 · 주차 · 항목 수), KPI 증감 화살표, 막대 Y축 · 트랙, 도넛 구멍 확대.
+- `assemble.py` — `build/img/ecs_logo.png`(ecstel.co.kr newlogo.png 172×40)을 base64로 내장 → `MAP.LOGO`.
+
+**함께 고친 것**: 시작 화면 [파일 선택]을 일반 버튼으로(한 화면에 btn-primary 하나). 
+
+**검사**: `tests/run_all.sh` ALL PASS (선택자 `.top` · `.kpis` · `.bar` · `[data-act=tab]` 유지) · 태블릿 900px · 모바일 390px 가로 넘침 없음.
+
+**되돌리기**: `git checkout v0.1.0 -- build/` 후 PATCH.
+
+---
+
 ## v0.1.0 — 2026-11-09 · 동적 프로토타입 1차
 
 **요청**: "이제 동적 프로토타입을 단계별로 진행하자" — C형 혼합(웹앱 + 보고용 시트 탭) 확인.
