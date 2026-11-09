@@ -54,7 +54,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
   function top(W) {
     const weeks = M.weeks();
     const today = new Date(); const tday = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0') + ' (' + DOW[today.getDay()] + ')';
-    return `<header class="top"><div class="today"><small>TODAY</small><b>${tday}</b></div><div><h1>전사 프로젝트 & 인력 가동 대시보드</h1><div class="sub">Security Filtered View · Weekly Sync</div></div><span class="sp"></span>
+    return `<header class="top"><div><h1>전사 프로젝트 & 인력 가동 대시보드</h1></div><div class="today"><small>TODAY</small><b>${tday}</b></div><span class="sp"></span>
       <span class="pill hdonly">${ICON.shield} 보안 필터링 적용 (금액/단가 차단)</span>
       ${weeks.length ? weekCtl(W, weeks) : ''}
       ${M.ui.role === 'viewer' ? `<button class="btn" data-act="previewOff">${ICON.cog} 관리자로 돌아가기</button>` : `<button class="btn btn-primary" data-act="sync">${ICON.upload} 주간 동기화</button>`}</header>`;
