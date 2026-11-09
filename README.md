@@ -17,3 +17,6 @@ cd build && python3 assemble.py --demo   # 빌드
 tests/run_all.sh                         # 검사 (ALL PASS 필수)
 ```
 실명 · 실제 고객사명은 코드 · 검사 데이터에 넣지 않는다(익명화본만).
+
+## 웹 테스트 배포 (Vercel)
+`vercel.json` — `build/VERSION`의 데모 빌드(`releases/ECS_MAP_<버전>_demo.html`) 한 장만 `dist/index.html`로 올린다. 문서 · 엑셀 등 다른 파일은 공개되지 않는다. main에 push하면 자동 배포.
