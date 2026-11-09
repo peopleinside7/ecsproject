@@ -41,13 +41,14 @@ const ctx = {}; ctx.window = ctx; ctx.self = ctx; vm.createContext(ctx); vm.runI
   await p.click('[data-act=rerun]'); await p.waitForTimeout(1200); s = await S(); const W2 = s.weeks['2026-08-11'];
   ok(W2.hints.length === 0 && W2.projects.some(x => x.name === '테스트 표준명') && W2.records.length === 235, '다시 정제 후 후보 0 · 표준명 반영');
   // 내보내기 (7탭)
+  await p.click('[data-act=adm][data-id=weekly]'); await p.waitForTimeout(200);
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-act=exportXlsx]')]);
   const wb = X.read(fs.readFileSync(await dl.path()), { type: 'buffer' }); ok(wb.SheetNames.join() === '프로젝트,투입,예비,이력,사전,오류,설정', '보고용 7탭: ' + wb.SheetNames);
   const pr = X.utils.sheet_to_json(wb.Sheets['프로젝트'], { header: 1 }); ok(pr.length - 1 === W2.projects.length && pr[0][0] === '주차', '프로젝트 탭 행 수');
   // 새로고침 보존
   await p.reload(); await p.waitForTimeout(500); ok(await p.$('.kpis'), '새로고침 후 대시보드 유지'); ok((await p.textContent('.top')).includes('2026.08.11'), '주차 선택 유지');
   // ---- 시뮬레이션: 이번 주차(2026-11-09) 팀장 12명 순차 업로드 → 취합 → 주차 전환 → 강제 삭제 → 권한 → 미리보기 ----
-  await p.setViewportSize({ width: 1440, height: 900 }); await p.click('[data-act=tab][data-id=admin]'); await p.waitForTimeout(300);
+  await p.setViewportSize({ width: 1440, height: 900 }); await p.click('[data-act=tab][data-id=admin]'); await p.waitForTimeout(300); await p.click('[data-act=adm][data-id=weekly]'); await p.waitForTimeout(200);
   await p.click('[data-act=simTeams]'); await p.waitForTimeout(12 * 400 + 2500);
   s = await S(); const W3 = s.weeks['2026-11-09']; ok(!!W3, '이번 주차 스냅샷 생성');
   ok(W3 && Object.keys(W3.uploads || {}).filter(n => /^R\d+$/.test(n)).length === 12 && W3.R_TEAMS.every(t => W3.sheets[t]), '팀 시트 12개 모두 취합 (uploads 12)');
@@ -70,6 +71,7 @@ const ctx = {}; ctx.window = ctx; ctx.self = ctx; vm.createContext(ctx); vm.runI
   await p.evaluate(() => { const sh = MAP.readXlsx(MAP.b64buf(MAP.DEMO2_XLSX)); MAP.commit(null, () => MAP.runWeek({ R4: sh.R4 }, '2026-11-09', 'R4 재업로드.xlsx')); MAP.render(); }); await p.waitForTimeout(500);
   s = await S(); ok(s.weeks['2026-11-09'].records.length === 234 && s.weeks['2026-11-09'].uploads.R4.file === 'R4 재업로드.xlsx', 'R4 재업로드 → 234 복구');
   // 권한
+  await p.click('[data-act=adm][data-id=users]'); await p.waitForTimeout(200);
   await p.fill('#ue', 'leader-r4@회사도메인'); await p.fill('#un', 'R4 팀장'); await p.selectOption('#ur', '열람(자기 팀)'); await p.click('[data-act=userAdd]'); await p.waitForTimeout(300);
   s = await S(); ok(s.settings.users.some(u => u.email === 'leader-r4@회사도메인' && u.role === '열람(자기 팀)'), '권한 등록 저장');
   await p.selectOption('[data-act=userRole][data-id="leader-r4@회사도메인"]', '열람(전체)'); await p.waitForTimeout(300); s = await S(); ok(s.settings.users.find(u => u.email === 'leader-r4@회사도메인').role === '열람(전체)', '역할 변경');
@@ -77,6 +79,26 @@ const ctx = {}; ctx.window = ctx; ctx.self = ctx; vm.createContext(ctx); vm.runI
   // 미리보기(대표 · 팀장 화면): 관리자 메뉴 없음
   await p.click('[data-act=preview]'); await p.waitForTimeout(300); ok(!(await p.$('[data-act=tab][data-id=admin]')) && !!(await p.$('[data-act=previewOff]')) && !!(await p.$('.kpis')), '미리보기: 관리자 메뉴 숨김');
   await p.click('.sb [data-act=previewOff]'); await p.waitForTimeout(300); ok(!!(await p.$('[data-act=tab][data-id=admin]')), '관리자 복귀');
+  // ---- v0.4: 오늘 날짜 · 관리자 가로 메뉴 · 예비 인력 넣기/빼기 · 양식 다운 · 일괄 업로드 ----
+  const td = new Date(); const tds = td.getFullYear() + '-' + String(td.getMonth() + 1).padStart(2, '0') + '-' + String(td.getDate()).padStart(2, '0');
+  ok((await p.textContent('.top .today')).includes(tds) && /\([일월화수목금토]\)/.test(await p.textContent('.top .today')), '좌측 상단 TODAY ' + tds + ' (요일)');
+  await p.click('[data-act=tab][data-id=admin]'); await p.waitForTimeout(200); ok((await p.$$('.admnav a')).length === 4, '관리자 가로 메뉴 4개');
+  await p.click('[data-act=adm][data-id=bench]'); await p.waitForTimeout(300);
+  const Wb = (await S()).weeks['2026-11-09']; const assignedOne = Wb.records.flatMap(r => r.people).find(n => Wb.roster[n] && /^R/.test(Wb.roster[n].team) && !Wb.bench.some(b => b.name === n)); const benchOne = Wb.bench.find(b => b.fresh && !b.manual).name;
+  await p.fill('#bn', assignedOne); await p.fill('#bnote', '11/20 철수 확정'); await p.click('[data-act=benchAdd]'); await p.waitForTimeout(800);
+  s = await S(); ok(s.benchAdj[assignedOne] && s.benchAdj[assignedOne].mode === 'add' && s.weeks['2026-11-09'].bench.some(b => b.name === assignedOne && b.manual) && s.weeks['2026-08-11'].bench.some(b => b.name === assignedOne), '예비 추가(투입 중인 사람) → 두 주차 모두 반영: ' + assignedOne);
+  await p.click(`[data-act=benchRemove][data-id="${benchOne}"]`); await p.waitForTimeout(200); await p.fill('#brn', '12월까지 교육'); await p.click('#ov [data-mo=ok]'); await p.waitForTimeout(800);
+  s = await S(); ok(s.benchAdj[benchOne].mode === 'remove' && !s.weeks['2026-11-09'].bench.some(b => b.name === benchOne) && s.weeks['2026-11-09'].benchRemoved.some(b => b.name === benchOne) && s.weeks['2026-11-09'].kpi.benchFresh === Wb.kpi.benchFresh, '예비 제외 → 목록에서 빠지고 KPI 반영(+1 -1): ' + benchOne);
+  await p.click(`[data-act=benchReset][data-id="${benchOne}"]`); await p.waitForTimeout(800); s = await S(); ok(!s.benchAdj[benchOne] && s.weeks['2026-11-09'].bench.some(b => b.name === benchOne), '조정 해제 → 시트 기준 복귀');
+  const [tdl] = await Promise.all([p.waitForEvent('download'), p.click('[data-act=tplDown][data-kind=bench]')]); const twb = X.read(fs.readFileSync(await tdl.path()), { type: 'buffer' }); const trows = X.utils.sheet_to_json(twb.Sheets[twb.SheetNames[0]], { header: 1 });
+  ok(trows[0][0] === '이름' && trows[0][1].indexOf('추가/제외') >= 0 && trows.some(r => r[0] === assignedOne && r[1] === '추가'), '예비 양식 다운(현재 조정 포함)');
+  for (const k of ['dict', 'overrides', 'users', 'weekly']) { const [d] = await Promise.all([p.waitForEvent('download'), p.evaluate(k => MAP.ACT.tplDown({ dataset: { kind: k } }), k)]); const w = X.read(fs.readFileSync(await d.path()), { type: 'buffer' }); ok(w.SheetNames.length >= 1 && X.utils.sheet_to_json(w.Sheets[w.SheetNames[0]], { header: 1 }).length >= 2, k + ' 양식 다운'); }
+  const nUsers = s.settings.users.length;
+  const applied = await p.evaluate(() => { let r = {}; MAP.commit(null, () => { r.users = MAP.bulkApply('users', [['bulk-a@회사도메인', 'A 팀장', '열람(자기 팀)'], ['bulk-b@회사도메인', 'B', '관리자'], ['없는메일', 'x', 'y']]); r.ov = MAP.bulkApply('overrides', [['[고객사901] 신규 AI콜봇 구축', '완료', '일괄']]); r.bench = MAP.bulkApply('bench', [[MAP.cur().bench[0].name, '제외', '휴가'], ['[인력999]', '추가', '']]); r.dict = MAP.bulkApply('dict', [['[고객사901]|신규 AI콜봇 구축', '[고객사901] AI콜봇 구축(표준)', 'AICC/AI', '프로젝트']]); }); MAP.render(); return r; });
+  s = await S(); ok(applied.users === 2 && s.settings.users.length === nUsers + 2 && s.settings.users.find(u => u.email === 'bulk-a@회사도메인').role === '열람(자기 팀)', '권한 일괄 업로드 2건(잘못된 메일 제외)');
+  ok(applied.ov === 1 && s.overrides['[고객사901] 신규 AI콜봇 구축'].status === '완료', '상태 덮어쓰기 일괄');
+  ok(applied.bench === 2 && Object.values(s.benchAdj).filter(a => a.mode === 'remove').length >= 1 && s.weeks['2026-11-09'].benchRemoved.length >= 1, '예비 조정 일괄(모든 주차 재정제)');
+  ok(applied.dict === 1 && s.weeks['2026-11-09'].projects.some(x => x.name === '[고객사901] AI콜봇 구축(표준)'), '사전 일괄 → 표준명 즉시 반영');
   await p.reload(); await p.waitForTimeout(600); ok((await p.textContent('.top')).includes('2026.11.09') && Object.keys((await S()).weeks).length === 2, '새로고침 후 2개 주차 유지 · 최신 주차 표시');
   // 모바일
   await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300);

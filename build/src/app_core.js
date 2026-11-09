@@ -6,7 +6,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
   const h = M.h = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   M.DEFAULT_USERS = [{ email: 'hr-admin@회사도메인', name: '인사팀 담당(강현주 차장)', role: '관리자' }, { email: 'ceo@회사도메인', name: '대표', role: '열람(전체)' }, { email: 'leader-r2@회사도메인', name: 'R2 팀장', role: '열람(전체)' }];
   M.ROLES = ['관리자', '열람(전체)', '열람(자기 팀)'];
-  M.blank = () => ({ v: 1, weeks: {}, dict: {}, overrides: {}, settings: { leaderScope: 'all', excludeDepts: ['A', 'B', 'F', 'P'], deadline: '수요일 10:00', users: M.DEFAULT_USERS.map(u => Object.assign({}, u)) }, log: [] });
+  M.blank = () => ({ v: 1, weeks: {}, dict: {}, overrides: {}, benchAdj: {}, settings: { leaderScope: 'all', excludeDepts: ['A', 'B', 'F', 'P'], deadline: '수요일 10:00', users: M.DEFAULT_USERS.map(u => Object.assign({}, u)) }, log: [] });
   M.load = function () { try { const r = localStorage.getItem(KEY); if (!r) return null; const s = JSON.parse(r); const b = M.blank(); Object.keys(b).forEach(k => { if (s[k] === undefined) s[k] = b[k]; }); Object.keys(b.settings).forEach(k => { if (s.settings[k] === undefined) s.settings[k] = b.settings[k]; }); return s; } catch (e) { return null; } };
   M.save = function () { localStorage.setItem(KEY, JSON.stringify(M.S)); };
   M.commit = function (msg, fn) {   // 저장이 끝난 뒤에만 성공 (ECS Campus 규칙 그대로)
@@ -15,7 +15,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
     catch (e) { M.S = JSON.parse(snap); M.toast(e.message || '처리하지 못했어요.', 'bad'); return false; }
   };
   M.log = (action, detail) => { M.S.log.push({ at: new Date().toISOString().slice(0, 16).replace('T', ' '), action, detail: detail || '' }); if (M.S.log.length > 500) M.S.log.splice(0, M.S.log.length - 500); };
-  M.ui = { tab: 'projects', f: { team: '', kind: '', status: '', biz: '', q: '', stale: false }, week: null, chartsOpen: true, upWeek: '', role: 'admin' };   // upWeek: 업로드 대상 주차('' = 파일 날짜로 새 주차) · role: 'admin' | 'viewer'(미리보기)
+  M.ui = { adm: 'projects', tab: 'projects', f: { team: '', kind: '', status: '', biz: '', q: '', stale: false }, week: null, chartsOpen: true, upWeek: '', role: 'admin' };   // upWeek: 업로드 대상 주차('' = 파일 날짜로 새 주차) · role: 'admin' | 'viewer'(미리보기)
 
   // ---------- 엑셀 → 시트 그리드 ----------
   M.readXlsx = function (buf) {
@@ -36,20 +36,57 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
     if (prevW) sheets = Object.assign({}, prevW.sheets, sheets);
     const res = M.parse.run(sheets, { week: weekHint || null, dict: M.S.dict });
     if (!res.week) throw new Error('작성일을 찾지 못했어요. 시트 첫 줄에 날짜가 있어야 해요.');
+    M.adjustBench(res);
     if (!prevW && M.S.weeks[res.week]) { const old = M.S.weeks[res.week]; Object.keys(sheets).forEach(n => { if (!uploads[n]) uploads[n] = { at, file: fileName || '' }; }); Object.keys(old.uploads || {}).forEach(n => { if (!uploads[n]) uploads[n] = old.uploads[n]; }); }
     const weekAt = prevW ? prevW.at : (M.S.weeks[res.week] ? M.S.weeks[res.week].at : at);
     const prev = M.weeks().filter(w => w < res.week).pop();
     const prevNames = prev ? new Set(M.S.weeks[prev].projects.map(p => p.name)) : null;
     res.projects.forEach(p => { p.change = !prevNames ? '' : (prevNames.has(p.name) ? '변동없음' : '신규'); });
     if (prevNames) { const now = new Set(res.projects.map(p => p.name)); res.ended = M.S.weeks[prev].projects.filter(p => !now.has(p.name)).map(p => p.name); } else res.ended = [];
-    M.S.weeks[res.week] = { week: res.week, at: weekAt, file: fileName || '', uploads, sheets, kpi: res.kpi, sheetInfo: res.sheetInfo, projects: res.projects, bench: res.bench, issues: res.issues, hints: res.hints, byTeam: res.byTeam, R_TEAMS: res.R_TEAMS, roster: res.roster, records: res.records, ended: res.ended };
+    M.S.weeks[res.week] = { week: res.week, at: weekAt, file: fileName || '', uploads, sheets, kpi: res.kpi, sheetInfo: res.sheetInfo, projects: res.projects, bench: res.bench, benchRemoved: res.benchRemoved || [], issues: res.issues, hints: res.hints, byTeam: res.byTeam, R_TEAMS: res.R_TEAMS, roster: res.roster, records: res.records, ended: res.ended };
     M.ui.week = res.week; return res;
   };
+  // 예비 인력 수동 조정(관리자): add = 시트에 나와도 예비로(철수 확정 등) · remove = 예비에서 제외(휴가 · 교육 · 파견 확정 등)
+  M.adjustBench = function (res) {
+    const adj = M.S.benchAdj || {};
+    res.bench = res.bench.filter(b => !(adj[b.name] && adj[b.name].mode === 'remove'));
+    Object.keys(adj).forEach(n => { const a = adj[n]; if (a.mode === 'add' && res.roster[n] && !res.bench.some(b => b.name === n)) res.bench.push(Object.assign({}, res.roster[n], { reason: a.note || '운영자 추가', fresh: true, manual: true })); });
+    res.bench.forEach(b => { if (adj[b.name] && adj[b.name].mode === 'add') { b.manual = true; b.reason = adj[b.name].note || '운영자 추가'; } });
+    res.benchRemoved = Object.keys(adj).filter(n => adj[n].mode === 'remove').map(n => Object.assign({ name: n }, res.roster[n] || {}, { note: adj[n].note || '' }));
+    res.kpi.bench = res.bench.filter(b => b.reason !== '철수 예정(투입 중)').length; res.kpi.benchFresh = res.bench.filter(b => b.fresh && b.reason !== '철수 예정(투입 중)').length;
+  };
+  M.rerunAll = function () { M.weeks().forEach(w => M.rerun(w)); };
   M.rerun = function (week) { const w = M.S.weeks[week]; if (!w) return; M.runWeek({}, week, w.file, { rerun: true }); };
   M.delSheet = function (week, name) { const w = M.S.weeks[week]; if (!w || !w.sheets[name]) return; delete w.sheets[name]; if (w.uploads) delete w.uploads[name]; M.runWeek({}, week, w.file, { rerun: true }); };
   M.teamSheetsOf = sheets => Object.keys(sheets).filter(n => /^R\d+$/.test(n));
   M.b64buf = b64 => { const bin = atob(b64); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); return buf.buffer; };
   M.statusOf = p => (M.S.overrides[p.name] && M.S.overrides[p.name].status) || p.status;
+
+  // ---------- 엑셀 양식 · 일괄 업로드 (관리자 공통) ----------
+  M.TPL = {
+    dict: { name: '표준명 사전', head: ['별칭(고객사|제목)', '표준명', '사업영역', '구분'], rows: () => Object.keys(M.S.dict).map(k => [k, M.S.dict[k].name, M.S.dict[k].biz || '', M.S.dict[k].kind || '']), sample: [['[고객사001]|IPCC 고도화', '[고객사001] IPCC 고도화', 'IPCC/CTI', '프로젝트']] },
+    overrides: { name: '상태 덮어쓰기', head: ['프로젝트 표준명', '상태(지원필요/주의/정상/완료)', '메모'], rows: () => Object.keys(M.S.overrides).map(k => [k, M.S.overrides[k].status, M.S.overrides[k].note || '']), sample: [['[고객사001] IPCC 고도화', '주의', '']] },
+    bench: { name: '예비 인력 조정', head: ['이름', '처리(추가/제외)', '사유'], rows: () => Object.keys(M.S.benchAdj).map(k => [k, M.S.benchAdj[k].mode === 'add' ? '추가' : '제외', M.S.benchAdj[k].note || '']), sample: [['[인력01]', '추가', '11/20 철수 확정'], ['[인력02]', '제외', '12월까지 교육']] },
+    users: { name: '권한', head: ['구글 계정(메일)', '이름 · 직책', '역할(관리자/열람(전체)/열람(자기 팀))'], rows: () => M.S.settings.users.map(u => [u.email, u.name, u.role]), sample: [['leader-r4@회사도메인', 'R4 팀장', '열람(전체)']] },
+    weekly: { name: '팀 주간회의 양식', head: null }
+  };
+  M.templateSheets = function (kind) {
+    if (kind === 'weekly') { const d = new Date(); const ymd = d.toISOString().slice(0, 10).replace(/-/g, '.'); return [
+      { name: '전체 리스트', rows: [['성  명', '직무', '부서'], ['[인력01]', 'Project Manager', 'R2'], ['[인력02]', 'Field Engineer', 'R32']] },
+      { name: 'R0', rows: [['주간회의 (R0)'], [ymd], ['구분', '', '전주 진행사항', '금주 예정 사항'], ['프로젝트', '', '1. [고객사001] IPCC 고도화 - 개발 완료 (PM:[인력01])', '1. [고객사001] IPCC 고도화 - 통합 테스트 (PM:[인력01])'], ['유지보수', '', '', ''], ['영업/PS', '', '', ''], ['이슈사항', '', '', '']] }]; }
+    const t = M.TPL[kind]; const cur = t.rows(); return [{ name: t.name, rows: [t.head].concat(cur.length ? cur : t.sample) }];
+  };
+  M.bulkApply = function (kind, rows) {   // rows: 머리글 제외 2차원 배열. 돌려주는 값: 반영 건수
+    const c = x => String(x === null || x === undefined ? '' : x).trim(); let n = 0;
+    rows.filter(r => r && c(r[0])).forEach(r => {
+      if (kind === 'dict') { if (c(r[0]).indexOf('|') < 0 || !c(r[1])) return; M.S.dict[c(r[0])] = { name: c(r[1]), biz: c(r[2]) || undefined, kind: c(r[3]) || undefined }; n++; }
+      else if (kind === 'overrides') { if (['지원필요', '주의', '정상', '완료'].indexOf(c(r[1])) < 0) return; M.S.overrides[c(r[0])] = { status: c(r[1]), note: c(r[2]) }; n++; }
+      else if (kind === 'bench') { const m = /추가|add/i.test(c(r[1])) ? 'add' : /제외|remove|빼/i.test(c(r[1])) ? 'remove' : null; if (!m) return; M.S.benchAdj[c(r[0])] = { mode: m, note: c(r[2]) }; n++; }
+      else if (kind === 'users') { if (c(r[0]).indexOf('@') < 0) return; const role = M.ROLES.indexOf(c(r[2])) >= 0 ? c(r[2]) : '열람(전체)'; const u = M.S.settings.users.find(x => x.email === c(r[0])); if (u) { u.name = c(r[1]) || u.name; u.role = role; } else M.S.settings.users.push({ email: c(r[0]), name: c(r[1]), role }); n++; }
+    });
+    if (kind === 'dict' || kind === 'bench') M.rerunAll();
+    return n;
+  };
 
   // ---------- 토스트 · 모달 ----------
   M.toast = function (msg, kind, ms) { let w = document.querySelector('.tst-w'); if (!w) { w = document.createElement('div'); w.className = 'tst-w'; document.body.appendChild(w); }

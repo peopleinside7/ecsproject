@@ -36,6 +36,19 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
   A.preview = () => { M.ui.role = 'viewer'; M.ui.tab = 'projects'; M.render(); window.scrollTo(0, 0); M.toast('대표 · 팀장에게 보이는 보고용 화면이에요. 상단 [관리자로 돌아가기]로 복귀.', '', 3500); };
   A.previewOff = () => { M.ui.role = 'admin'; M.render(); };
   A.tab = el => { M.ui.tab = el.dataset.id; M.render(); };
+  A.adm = el => { M.ui.adm = el.dataset.id; M.render(); };
+  // 관리자 공통: 엑셀 양식 다운 · 일괄 업로드
+  A.tplDown = el => { const k = el.dataset.kind; xlsx(M.templateSheets(k), `인력가동맵_${k === 'weekly' ? '팀주간회의양식' : M.TPL[k].name + '_양식'}.xlsx`); };
+  A.bulkUp = el => { const k = el.dataset.kind; if (k === 'weekly') return A.sync(); const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls';
+    inp.onchange = () => { const f = inp.files[0]; if (!f) return; f.arrayBuffer().then(b => { const wb = XLSX.read(b, { type: 'array' }); const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: null }).slice(1); let n = 0;
+      const ok = M.commit(null, () => { n = M.bulkApply(k, rows); M.log('일괄 업로드', M.TPL[k].name + ' ' + n + '건 (' + f.name + ')'); }); if (ok !== false) { M.render(); M.toast(`${M.TPL[k].name} ${n}건 반영${n ? '' : ' — 양식(머리글 · 값)을 확인해 주세요'}`, n ? 'ok' : 'warn', 3500); } }).catch(e => M.toast('엑셀을 읽지 못했어요: ' + e.message, 'bad')); };
+    document.body.appendChild(inp); inp.click(); setTimeout(() => inp.remove(), 60000); };
+  // 예비 인력 관리
+  A.benchAdd = () => { const name = (document.getElementById('bn').value || '').trim(), note = (document.getElementById('bnote').value || '').trim(); const W = M.cur(); if (!W) return;
+    if (!W.roster[name]) return M.toast('전체리스트에 있는 이름을 골라 주세요.', 'warn'); if (!/^R/.test(W.roster[name].team)) return M.toast('R계열(기술) 직원만 예비 인력으로 관리해요.', 'warn');
+    M.commit(`${name} 예비 인력에 추가 — 모든 주차에 반영`, () => { M.S.benchAdj[name] = { mode: 'add', note }; M.rerunAll(); M.log('예비 추가', name + ' ' + note); }); M.render(); };
+  A.benchRemove = el => { const name = el.dataset.id; M.modal({ title: '예비 인력에서 제외', ok: '제외', body: `<p><b>${h(name)}</b>을(를) 예비 인력 목록에서 뺍니다(휴가 · 교육 · 파견 확정 등). 사유:</p><input class="inp" id="brn" style="width:100%" placeholder="예: 12월까지 교육">`, onOk: ov => { const note = (ov.querySelector('#brn').value || '').trim(); M.commit(`${name} 예비에서 제외`, () => { M.S.benchAdj[name] = { mode: 'remove', note }; M.rerunAll(); M.log('예비 제외', name + ' ' + note); }); } }); };
+  A.benchReset = el => { const name = el.dataset.id; M.commit(`${name} 수동 조정을 지웠어요 — 시트 기준으로 돌아갑니다.`, () => { delete M.S.benchAdj[name]; M.rerunAll(); M.log('예비 조정 해제', name); }); M.render(); };
   A.charts = () => { M.ui.chartsOpen = !M.ui.chartsOpen; M.render(); };
   A.f = el => { M.ui.f[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value; M.render(); };
   A.q = el => { M.ui.f.q = el.value; clearTimeout(M._qt); M._qt = setTimeout(() => { M.render(); const i = document.querySelector('[data-act=q]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); };
@@ -49,7 +62,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
   A.rerun = () => { const w = M.ui.week; const ok = M.commit('현재 사전으로 다시 정제했어요.', () => { M.rerun(w); M.log('다시 정제', w); }); if (ok !== false) M.render(); };
   A.delWeek = el => M.modal({ title: '주차 삭제', ok: '삭제', body: `<p>${h(el.dataset.id)} 주차 스냅샷을 지울까요? 되돌릴 수 없어요.</p>`, onOk: () => { M.commit('지웠어요.', () => { delete M.S.weeks[el.dataset.id]; M.ui.week = M.weeks().pop() || null; }); } });
   A.resetAll = () => M.modal({ title: '전체 초기화', ok: '초기화', body: '<p>모든 주차 · 사전 · 설정을 지우고 처음 상태로 돌아갑니다.</p>', onOk: () => { M.S = M.blank(); M.save(); M.ui.week = null; } });
-  A.dictXlsx = () => { const rows = [['별칭(고객사|제목)', '표준명', '사업영역']].concat(Object.keys(M.S.dict).map(k => [k, M.S.dict[k].name, M.S.dict[k].biz || ''])); xlsx([{ name: '사전', rows }], '인력가동맵_표준명사전.xlsx'); };
+  A.dictXlsx = () => A.tplDown({ dataset: { kind: 'dict' } });
   A.exportXlsx = () => {   // 보고용 시트 7개 탭 구조 (PRD 6장)
     const W = M.cur(); if (!W) return;
     const sheets = [
