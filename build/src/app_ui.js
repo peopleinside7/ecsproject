@@ -8,7 +8,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
   const KIND_COLORS = { '프로젝트': 'var(--c1)', '영업/PS': 'var(--c2)', '유지보수': 'var(--c3)', '솔루션': 'var(--c4)', '인수인계': 'var(--c5)', 'PMO': 'var(--c2)', '개발': 'var(--c4)', '이슈': 'var(--c5)', '기타': 'var(--c6)' };
   const dtxt = d => d ? d.replace(/-/g, '.') : '없음';
   // 아이콘 — 이모지 대신 인라인 SVG (FR-D09)
-  const ICON = {
+  const ICON = M.ICON = {
     shield: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6z"/></svg>',
     sync: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>',
     folder: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h6l2 2h10v11H3z"/></svg>',
@@ -46,7 +46,6 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
       <div class="sb-sec">대시보드</div>
       <a class="sb-i ${on('projects')}" data-act="tab" data-id="projects">${ICON.grid}<span class="t">전사 프로젝트 현황</span></a>
       <a class="sb-i ${on('bench')}" data-act="tab" data-id="bench">${ICON.people}<span class="t">예비 인력 (Bench)</span></a>
-      <a class="sb-i off" title="2차 — 스킬 데이터 정리 후">${ICON.plane}<span class="t">인력 파견 추천</span><span class="b">2차</span></a>
       <div class="sb-card"><b>매주 수요일 10:00 마감</b><p>팀장 주간회의 시트가 10:30에 자동 정제됩니다. 프로토타입에서는 [관리자 › 업로드]로 엑셀을 올려 주세요.</p></div>
       ${M.ui.role === 'viewer' ? `<a class="sb-i" data-act="previewOff">${ICON.cog}<span class="t">관리자로 돌아가기</span></a>` : `<div class="sb-sec">관리</div>
       <a class="sb-i ${on('admin')}" data-act="tab" data-id="admin">${ICON.shieldL}<span class="t">관리자 (Admin)</span>${W && W.issues.length ? `<span class="b b-danger">${W.issues.length}</span>` : ''}</a>`}
@@ -71,7 +70,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
   }
   function welcome() {
     return `<div class="card"><div class="card-bd"><h2 style="font-size:20px;margin-bottom:6px">주간회의 시트를 올리면 대시보드가 그려집니다</h2><p style="color:var(--tx2);margin:0 0 14px">구글시트 「주간회의_FY26」를 엑셀(.xlsx)로 내려받아 올려 주세요. 전체 리스트 탭과 팀 탭(R1 ~ R7)을 읽습니다. 금액(ERP) 탭은 읽지 않아요. 실제 운영에서는 이 단계가 매주 수요일 10:30에 자동으로 돌아갑니다.</p>
-      <div class="drop" data-act="dropzone"><b>여기에 엑셀을 끌어다 놓거나</b> <button class="btn" data-act="sync">파일 선택</button>${M.DEMO ? ' <button class="btn" data-act="demo">데모: 지난 주차(2026.08.11) 한 번에 올리기</button> <button class="btn" data-act="simTeams">데모: 이번 주차(2026.11.09) 팀장 12명 순차 업로드 시뮬레이션</button>' : ''}</div></div></div>`;
+      <div class="drop" data-act="dropzone"><b>여기에 엑셀을 끌어다 놓거나</b> <button class="btn" data-act="pick">파일 선택</button>${M.DEMO ? ' <button class="btn" data-act="demo">데모: 지난 주차(2026.08.11) 한 번에 올리기</button> <button class="btn" data-act="simTeams">데모: 이번 주차(2026.11.09) 팀장 12명 순차 업로드 시뮬레이션</button>' : ''}</div></div></div>`;
   }
   function body(W) {
     const k = W.kpi, f = M.ui.f;
@@ -151,7 +150,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
   const tplBar = (kind, extra) => `<div class="tplbar"><button class="btn btn-sm" data-act="tplDown" data-kind="${kind}">${ICON.download} 엑셀 양식 다운</button><button class="btn btn-sm" data-act="bulkUp" data-kind="${kind}">${ICON.upload} 엑셀 일괄 업로드</button>${extra || ''}</div>`;
   function admNav(W) {
     const nav = [['projects', ICON.grid, '프로젝트 현황'], ['weekly', ICON.upload, '주간업무 관리 (업로드/취합)'], ['bench', ICON.people, '예비인력 관리'], ['users', ICON.shieldL, '권한 관리']];
-    return `<div class="admnav">${nav.map(([id, ic, lb]) => `<a class="${M.ui.adm === id ? 'on' : ''}" data-act="adm" data-id="${id}">${ic}<span>${lb}</span>${id === 'projects' && W.issues.length ? `<span class="b b-danger">${W.issues.length}</span>` : ''}</a>`).join('')}</div>`;
+    return `<div class="admnav">${nav.map(([id, ic, lb]) => `<a class="${M.ui.adm === id ? 'on' : ''}" data-act="adm" data-id="${id}">${ic}<span>${lb}</span>${id === 'projects' && W.issues.length ? `<span class="b b-danger">${W.issues.length}</span>` : ''}</a>`).join('')}<a class="off" title="2차 — 사람별 스킬 · 자격 데이터 정리 후 (전체리스트에 스킬 열 추가)">${ICON.plane}<span>인력 파견 추천</span><span class="b">2차</span></a></div>`;
   }
   function adminTab(W) {
     return ({ projects: admProjects, weekly: admWeekly, bench: admBench, users: admUsers }[M.ui.adm] || admProjects)(W);

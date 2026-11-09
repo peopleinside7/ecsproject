@@ -82,7 +82,11 @@ const ctx = {}; ctx.window = ctx; ctx.self = ctx; vm.createContext(ctx); vm.runI
   // ---- v0.4: 오늘 날짜 · 관리자 가로 메뉴 · 예비 인력 넣기/빼기 · 양식 다운 · 일괄 업로드 ----
   const td = new Date(); const tds = td.getFullYear() + '-' + String(td.getMonth() + 1).padStart(2, '0') + '-' + String(td.getDate()).padStart(2, '0');
   ok((await p.textContent('.top .today')).includes(tds) && /\([일월화수목금토]\)/.test(await p.textContent('.top .today')), '좌측 상단 TODAY ' + tds + ' (요일)');
-  await p.click('[data-act=tab][data-id=admin]'); await p.waitForTimeout(200); ok((await p.$$('.admnav a')).length === 4, '관리자 가로 메뉴 4개');
+  await p.click('[data-act=tab][data-id=admin]'); await p.waitForTimeout(200); ok((await p.$$('.admnav a')).length === 5 && !!(await p.$('.admnav a.off')) && !(await p.$('.sb a.off')), '관리자 가로 메뉴 4 + 파견 추천(2차, 관리자에만)');
+  await p.click('.top [data-act=sync]'); await p.waitForTimeout(200); ok((await p.textContent('#ov')).includes('Apps Script') && (await p.textContent('#ov')).includes('엑셀'), '주간 동기화 안내 모달'); await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  await p.click('[data-act=adm][data-id=weekly]'); await p.waitForTimeout(200); await p.click('[data-act=demo2]'); await p.waitForTimeout(800);
+  const tst = await p.textContent('.tst-w').catch(() => ''); ok(/완료되었습니다/.test(tst) && /12팀 중 10팀 갱신/.test(tst) && /미갱신 R1 · R7/.test(tst), '완료 메시지: ' + tst.slice(0, 80));
+  await p.click('[data-act=tab][data-id=admin]'); await p.waitForTimeout(200);
   await p.click('[data-act=adm][data-id=bench]'); await p.waitForTimeout(300);
   const Wb = (await S()).weeks['2026-11-09']; const assignedOne = Wb.records.flatMap(r => r.people).find(n => Wb.roster[n] && /^R/.test(Wb.roster[n].team) && !Wb.bench.some(b => b.name === n)); const benchOne = Wb.bench.find(b => b.fresh && !b.manual).name;
   await p.fill('#bn', assignedOne); await p.fill('#bnote', '11/20 철수 확정'); await p.click('[data-act=benchAdd]'); await p.waitForTimeout(800);

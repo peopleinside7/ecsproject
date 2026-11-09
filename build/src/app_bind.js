@@ -10,10 +10,16 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
     const ok = M.commit(null, () => { let sheets = opt.sheets || M.readXlsx(buf); if (opt.only) { const o = {}; opt.only.forEach(n => { if (sheets[n]) o[n] = sheets[n]; }); sheets = o; }
       res = M.runWeek(sheets, target, name); M.log('주간 동기화', name + (opt.only ? ' [' + opt.only.join(',') + ']' : '') + ' → ' + res.week); });
     if (ok === false) return null;
-    if (!opt.quiet) { if (!opt.stay) M.ui.tab = 'projects'; M.render(); M.toast(`${res.week.replace(/-/g, '.')} 주차 반영 — 항목 ${res.records.length} · 프로젝트 ${res.projects.length} · 예비 ${res.kpi.benchFresh}명 · 오류 ${res.issues.length}건`, 'ok', 4000); }
+    if (!opt.quiet) { if (!opt.stay) M.ui.tab = 'projects'; M.render(); M.toast(syncMsg(res), 'ok', 5000); }
     return res;
   }
-  A.sync = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls'; inp.onchange = () => { const f = inp.files[0]; if (!f) return; f.arrayBuffer().then(b => ingest(b, f.name)).catch(e => M.toast('엑셀을 읽지 못했어요: ' + e.message, 'bad')); }; document.body.appendChild(inp); inp.click(); setTimeout(() => inp.remove(), 60000); };
+  // 완료 메시지: "완료되었습니다 · 12팀 중 10팀 갱신 · 미갱신 R1 · R7 …"
+  const syncMsg = res => { const all = Object.keys(res.sheetInfo).length, fr = all - res.kpi.stale.length; return `완료되었습니다 — ${res.week.replace(/-/g, '.')} 주차 · ${all}팀 중 ${fr}팀 갱신${res.kpi.stale.length ? ' · 미갱신 ' + res.kpi.stale.join(' · ') : ''} · 항목 ${res.records.length} · 프로젝트 ${res.projects.length} · 예비 ${res.kpi.benchFresh}명 · 오류 ${res.issues.length}건`; };
+  // [주간 동기화]: 실제 운영은 Apps Script가 구글시트를 직접 읽는다. 프로토타입은 안내 뒤 엑셀을 올려 같은 정제를 돌린다
+  A.sync = () => M.modal({ title: '주간 동기화', ok: '엑셀 선택해서 동기화', body: `<div class="al" style="margin-bottom:12px"><span class="ai">${M.ICON.sync}</span><div><b>실제 운영</b>: 이 버튼을 누르면 강현주 차장 계정의 스크립트(Apps Script)가 팀장 구글시트 ${(M.cur() && M.cur().R_TEAMS.length) || 12}개를 직접 읽어 정제하고, "완료되었습니다 · ○○팀 중 ○○팀 갱신"을 띄웁니다. 매주 수요일 10:30에는 자동으로 돌아갑니다.</div></div>
+      <p style="margin:0 0 6px"><b>지금(프로토타입)</b>: 구글시트가 연결되기 전이라, 주간회의 구글시트를 <b>엑셀(.xlsx)로 내려받아</b> 올리면 같은 정제가 실행됩니다. 전체 파일이든 팀 시트 하나든 올릴 수 있어요.</p>
+      <p class="note" style="margin:0">올릴 주차: ${M.ui.upWeek ? M.ui.upWeek.replace(/-/g, '.') + ' 주차에 합치기' : '파일 작성일로 새 주차 (관리자 › 주간업무 관리에서 바꿀 수 있음)'}</p>`, onOk: () => { A.pick(); } });
+  A.pick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls'; inp.onchange = () => { const f = inp.files[0]; if (!f) return; f.arrayBuffer().then(b => ingest(b, f.name)).catch(e => M.toast('엑셀을 읽지 못했어요: ' + e.message, 'bad')); }; document.body.appendChild(inp); inp.click(); setTimeout(() => inp.remove(), 60000); };
   A.demo = () => { if (!M.DEMO_XLSX) return; ingest(M.b64buf(M.DEMO_XLSX), '주간회의_FY26(익명화 데모).xlsx', { week: null }); };
   A.demo2 = () => { if (!M.DEMO2_XLSX) return; ingest(M.b64buf(M.DEMO2_XLSX), '주간회의_FY26_2026-11-09(익명화 데모).xlsx', { week: null }); };
   // 시뮬레이션: 이번 주차 파일을 팀장 12명이 각자 순차 업로드하는 상황 — 전체 리스트 + R시트 하나씩 합쳐 넣는다
@@ -39,7 +45,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
   A.adm = el => { M.ui.adm = el.dataset.id; M.render(); };
   // 관리자 공통: 엑셀 양식 다운 · 일괄 업로드
   A.tplDown = el => { const k = el.dataset.kind; xlsx(M.templateSheets(k), `인력가동맵_${k === 'weekly' ? '팀주간회의양식' : M.TPL[k].name + '_양식'}.xlsx`); };
-  A.bulkUp = el => { const k = el.dataset.kind; if (k === 'weekly') return A.sync(); const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls';
+  A.bulkUp = el => { const k = el.dataset.kind; if (k === 'weekly') return A.pick(); const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls';
     inp.onchange = () => { const f = inp.files[0]; if (!f) return; f.arrayBuffer().then(b => { const wb = XLSX.read(b, { type: 'array' }); const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: null }).slice(1); let n = 0;
       const ok = M.commit(null, () => { n = M.bulkApply(k, rows); M.log('일괄 업로드', M.TPL[k].name + ' ' + n + '건 (' + f.name + ')'); }); if (ok !== false) { M.render(); M.toast(`${M.TPL[k].name} ${n}건 반영${n ? '' : ' — 양식(머리글 · 값)을 확인해 주세요'}`, n ? 'ok' : 'warn', 3500); } }).catch(e => M.toast('엑셀을 읽지 못했어요: ' + e.message, 'bad')); };
     document.body.appendChild(inp); inp.click(); setTimeout(() => inp.remove(), 60000); };
