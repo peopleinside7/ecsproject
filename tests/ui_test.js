@@ -82,10 +82,10 @@ const ctx = {}; ctx.window = ctx; ctx.self = ctx; vm.createContext(ctx); vm.runI
   // ---- v0.4: 오늘 날짜 · 관리자 가로 메뉴 · 예비 인력 넣기/빼기 · 양식 다운 · 일괄 업로드 ----
   const td = new Date(); const tds = td.getFullYear() + '-' + String(td.getMonth() + 1).padStart(2, '0') + '-' + String(td.getDate()).padStart(2, '0');
   ok((await p.textContent('.top .today')).includes(tds) && /\([일월화수목금토]\)/.test(await p.textContent('.top .today')), '상단 TODAY ' + tds + ' (요일)');
-  // v0.4.3 — 제목이 TODAY보다 왼쪽 · 영문 부제 없음 · 상단 바와 로고 칸 배경 = --gray-s
-  const hd = await p.evaluate(() => { const t = document.querySelector('.top'), h1 = t.querySelector('h1').getBoundingClientRect(), td = t.querySelector('.today').getBoundingClientRect(), g = getComputedStyle(document.documentElement).getPropertyValue('--gray-s').trim(), rgb = c => { const d = document.createElement('i'); d.style.color = c; document.body.appendChild(d); const v = getComputedStyle(d).color; d.remove(); return v; };
-    return { order: h1.right <= td.left, sub: /Security Filtered View/.test(t.textContent), top: getComputedStyle(t).backgroundColor === rgb(g), logo: getComputedStyle(document.querySelector('.sb-logo')).backgroundColor === rgb(g) }; });
-  ok(hd.order && !hd.sub && hd.top && hd.logo, '상단 바: 제목 → TODAY 순서 · 영문 부제 제거 · 연회색 배경(바 · 로고 칸) ' + JSON.stringify(hd));
+  // v0.4.3 — 제목이 TODAY보다 왼쪽 · 영문 부제 없음 / v0.4.4 — 상단 바와 로고 칸 배경은 흰색(--card)으로 원상복귀
+  const hd = await p.evaluate(() => { const t = document.querySelector('.top'), h1 = t.querySelector('h1').getBoundingClientRect(), td = t.querySelector('.today').getBoundingClientRect(), g = getComputedStyle(document.documentElement).getPropertyValue('--card').trim(), rgb = c => { const d = document.createElement('i'); d.style.color = c; document.body.appendChild(d); const v = getComputedStyle(d).color; d.remove(); return v; };
+    return { order: h1.right <= td.left, sub: /Security Filtered View/.test(t.textContent), top: getComputedStyle(t).backgroundColor === rgb(g), logo: ['rgba(0, 0, 0, 0)', rgb(g)].includes(getComputedStyle(document.querySelector('.sb-logo')).backgroundColor) && getComputedStyle(document.querySelector('.sb')).backgroundColor === rgb(g) }; });
+  ok(hd.order && !hd.sub && hd.top && hd.logo, '상단 바: 제목 → TODAY 순서 · 영문 부제 제거 · 흰색 배경(바 · 로고 칸) ' + JSON.stringify(hd));
   await p.click('[data-act=tab][data-id=admin]'); await p.waitForTimeout(200); ok((await p.$$('.admnav a')).length === 5 && !!(await p.$('.admnav a.off')) && !(await p.$('.sb a.off')), '관리자 가로 메뉴 4 + 파견 추천(2차, 관리자에만)');
   await p.click('.top [data-act=sync]'); await p.waitForTimeout(200); ok((await p.textContent('#ov')).includes('Apps Script') && (await p.textContent('#ov')).includes('엑셀'), '주간 동기화 안내 모달'); await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   await p.click('[data-act=adm][data-id=weekly]'); await p.waitForTimeout(200); await p.click('[data-act=demo2]'); await p.waitForTimeout(800);
