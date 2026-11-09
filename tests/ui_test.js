@@ -103,7 +103,20 @@ const ctx = {}; ctx.window = ctx; ctx.self = ctx; vm.createContext(ctx); vm.runI
   ok(applied.ov === 1 && s.overrides['[고객사901] 신규 AI콜봇 구축'].status === '완료', '상태 덮어쓰기 일괄');
   ok(applied.bench === 2 && Object.values(s.benchAdj).filter(a => a.mode === 'remove').length >= 1 && s.weeks['2026-11-09'].benchRemoved.length >= 1, '예비 조정 일괄(모든 주차 재정제)');
   ok(applied.dict === 1 && s.weeks['2026-11-09'].projects.some(x => x.name === '[고객사901] AI콜봇 구축(표준)'), '사전 일괄 → 표준명 즉시 반영');
+  // v0.4.2 — 목록 머리의 숫자가 KPI와 맞물리는지 (진행 + 숨김 = KPI 진행 중, 예비 즉시 투입 = KPI 예비)
+  const nums = await p.evaluate(() => { MAP.ui.role = 'admin'; MAP.ui.f = { team: '', kind: '', status: '', biz: '', q: '', stale: false }; MAP.ui.tab = 'projects'; MAP.render();
+    const W = MAP.cur(), pl = document.querySelector('[data-k=plist]').textContent, ph = document.querySelector('[data-k=phid]');
+    MAP.ui.tab = 'bench'; MAP.render(); const bl = document.querySelector('[data-k=blist]').textContent; MAP.ui.tab = 'projects'; MAP.render();
+    return { pl, ph: ph ? ph.textContent : '', bl, live: W.projects.filter(x => MAP.statusOf(x) !== '완료').length, bench: W.kpi.benchFresh, leaving: W.bench.filter(b => b.fresh && b.reason === '철수 예정(투입 중)').length }; });
+  const pLive = +(/진행 (\d+)/.exec(nums.pl) || [])[1], pHid = +((/(\d+)건/.exec(nums.ph) || [])[1] || 0);
+  ok(pLive + pHid === nums.live, `프로젝트 목록 진행 ${pLive} + 숨김 ${pHid} = KPI ${nums.live} (${nums.pl})`);
+  const bNow = nums.leaving ? +(/즉시 투입 (\d+)/.exec(nums.bl) || [])[1] : +(/(\d+)명 표시/.exec(nums.bl) || [])[1];
+  ok(bNow === nums.bench && (!nums.leaving || nums.bl.includes('철수 예정 ' + nums.leaving)), `예비 목록 즉시 투입 ${bNow} = KPI ${nums.bench} (${nums.bl})`);
   await p.reload(); await p.waitForTimeout(600); ok((await p.textContent('.top')).includes('2026.11.09') && Object.keys((await S()).weeks).length === 2, '새로고침 후 2개 주차 유지 · 최신 주차 표시');
+  // v0.4.2 — 좁은 데스크톱 · 태블릿 폭에서 상단 바 글자가 바 밖으로 넘치지 않음
+  for (const w of [1024, 820]) { await p.setViewportSize({ width: w, height: 800 }); await p.waitForTimeout(250);
+    const spill = await p.evaluate(() => { const t = document.querySelector('.top'), r = t.getBoundingClientRect(); return [...t.querySelectorAll('*')].filter(e => e.getBoundingClientRect().bottom > r.bottom + 1).length; });
+    ok(spill === 0, `${w}px 상단 바 넘침 없음 (${spill})`); }
   // 모바일
   await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300);
   ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), '모바일 가로 넘침 없음');
