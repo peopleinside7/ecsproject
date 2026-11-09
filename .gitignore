@@ -3,3 +3,5 @@ node_modules/
 *실데이터*
 .env*
 out/
+tools/pii_names.txt
+*.zip
