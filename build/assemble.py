@@ -20,6 +20,8 @@ for m in ORDER:
 if demo:
     fx = os.path.join(ROOT, 'tests', 'fixtures', 'weekly_anon.xlsx')
     js += '\nMAP.DEMO_XLSX = "%s";\n' % base64.b64encode(open(fx, 'rb').read()).decode()
+    fx2 = os.path.join(ROOT, 'tests', 'fixtures', 'weekly_anon_w2.xlsx')   # 이번 주차(2026-11-09) 시뮬레이션용
+    js += 'MAP.DEMO2_XLSX = "%s";\n' % base64.b64encode(open(fx2, 'rb').read()).decode()
 html = '''<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ECS 전사 프로젝트 & 인력 가동 대시보드</title>

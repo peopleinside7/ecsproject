@@ -4,15 +4,37 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
   'use strict';
   const A = M.ACT = {};
   const h = M.h;
-  function ingest(buf, name) {
-    let res; const ok = M.commit(null, () => { const sheets = M.readXlsx(buf); res = M.runWeek(sheets, null, name); M.log('주간 동기화', name + ' → ' + res.week); });
-    if (ok === false) return;
-    M.ui.tab = 'projects'; M.render();
-    M.toast(`${res.week.replace(/-/g, '.')} 주차 반영 — 항목 ${res.records.length} · 프로젝트 ${res.projects.length} · 예비 ${res.kpi.benchFresh}명 · 오류 ${res.issues.length}건`, 'ok', 4000);
+  // 올리기: 대상 주차(M.ui.upWeek)가 있으면 그 주차에 시트를 합치고(팀별 순차 업로드), 없으면 파일 날짜로 새 주차
+  function ingest(buf, name, opt) {
+    opt = opt || {}; let res; const target = opt.week !== undefined ? opt.week : (M.ui.upWeek || null);
+    const ok = M.commit(null, () => { let sheets = opt.sheets || M.readXlsx(buf); if (opt.only) { const o = {}; opt.only.forEach(n => { if (sheets[n]) o[n] = sheets[n]; }); sheets = o; }
+      res = M.runWeek(sheets, target, name); M.log('주간 동기화', name + (opt.only ? ' [' + opt.only.join(',') + ']' : '') + ' → ' + res.week); });
+    if (ok === false) return null;
+    if (!opt.quiet) { if (!opt.stay) M.ui.tab = 'projects'; M.render(); M.toast(`${res.week.replace(/-/g, '.')} 주차 반영 — 항목 ${res.records.length} · 프로젝트 ${res.projects.length} · 예비 ${res.kpi.benchFresh}명 · 오류 ${res.issues.length}건`, 'ok', 4000); }
+    return res;
   }
   A.sync = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls'; inp.onchange = () => { const f = inp.files[0]; if (!f) return; f.arrayBuffer().then(b => ingest(b, f.name)).catch(e => M.toast('엑셀을 읽지 못했어요: ' + e.message, 'bad')); }; document.body.appendChild(inp); inp.click(); setTimeout(() => inp.remove(), 60000); };
-  A.demo = () => { if (!M.DEMO_XLSX) return; const bin = atob(M.DEMO_XLSX); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); ingest(buf.buffer, '주간회의_FY26(익명화 데모).xlsx'); };
+  A.demo = () => { if (!M.DEMO_XLSX) return; ingest(M.b64buf(M.DEMO_XLSX), '주간회의_FY26(익명화 데모).xlsx', { week: null }); };
+  A.demo2 = () => { if (!M.DEMO2_XLSX) return; ingest(M.b64buf(M.DEMO2_XLSX), '주간회의_FY26_2026-11-09(익명화 데모).xlsx', { week: null }); };
+  // 시뮬레이션: 이번 주차 파일을 팀장 12명이 각자 순차 업로드하는 상황 — 전체 리스트 + R시트 하나씩 합쳐 넣는다
+  A.simTeams = () => { if (!M.DEMO2_XLSX) return; const sheets = M.readXlsx(M.b64buf(M.DEMO2_XLSX)); const teams = M.teamSheetsOf(sheets); const roster = Object.keys(sheets).filter(n => !/^R\d+$/.test(n));
+    const wk = M.parse.run(sheets, {}).week;   // 파일 전체의 기준 주차(가장 많은 작성일) — 첫 팀이 미갱신 시트여도 주차가 밀리지 않게
+    const first = ingest(null, `주간회의_${teams[0]}_전체리스트포함.xlsx`, { sheets, only: roster.concat(teams[0]), week: wk, quiet: true }); if (!first) return; M.ui.upWeek = wk; M.ui.week = wk; M.ui.tab = 'admin';
+    let i = 1; const step = () => { if (i >= teams.length) { M.ui.upWeek = ''; M.render(); M.toast(`${wk.replace(/-/g, '.')} 주차 — 팀장 ${teams.length}명 업로드 취합 완료`, 'ok', 4000); return; }
+      const t = teams[i++]; ingest(null, `주간회의_${t}_${wk}.xlsx`, { sheets, only: [t], week: wk, quiet: true }); M.render(); M.toast(`${t} 팀장 업로드 (${i}/${teams.length})`, '', 900); setTimeout(step, 350); };
+    M.render(); step(); };
   A.week = el => { M.ui.week = el.value; M.render(); };
+  A.weekStep = el => { const ws = M.weeks(); const i = ws.indexOf(M.ui.week) + (+el.dataset.d); if (ws[i]) { M.ui.week = ws[i]; M.render(); } };
+  A.upWeek = el => { M.ui.upWeek = el.value; M.render(); };
+  A.delSheet = el => M.modal({ title: '시트 강제 삭제', ok: '삭제', body: `<p><b>${h(el.dataset.id)}</b> 시트를 ${h(el.dataset.w)} 주차에서 지우고 다시 정제합니다. 팀장이 다시 올리면 복구돼요.</p>`, onOk: () => { M.commit('지우고 다시 정제했어요.', () => { M.delSheet(el.dataset.w, el.dataset.id); M.log('시트 강제 삭제', el.dataset.w + ' ' + el.dataset.id); }); } });
+  A.delOv = el => { M.commit('상태 덮어쓰기를 지웠어요 — 키워드 판정값으로 돌아갑니다.', () => { delete M.S.overrides[el.dataset.id]; }); M.render(); };
+  A.userAdd = () => { const email = (document.getElementById('ue').value || '').trim(), name = (document.getElementById('un').value || '').trim(), role = document.getElementById('ur').value; if (!email || email.indexOf('@') < 0) return M.toast('이메일(구글 계정)을 적어 주세요.', 'warn'); if (M.S.settings.users.some(u => u.email === email)) return M.toast('이미 등록된 계정이에요.', 'warn');
+    M.commit(`${email} 등록 — 링크로 열람할 수 있어요.`, () => { M.S.settings.users.push({ email, name, role }); M.log('권한 등록', email + ' ' + role); }); M.render(); };
+  A.userRole = el => { M.commit('역할을 바꿨어요.', () => { const u = M.S.settings.users.find(x => x.email === el.dataset.id); if (u) u.role = el.value; M.log('권한 변경', el.dataset.id + ' → ' + el.value); }); M.render(); };
+  A.userDel = el => { if (M.S.settings.users.filter(u => u.role === '관리자').length <= 1 && (M.S.settings.users.find(u => u.email === el.dataset.id) || {}).role === '관리자') return M.toast('관리자는 최소 1명 남겨야 해요.', 'warn'); M.commit('권한을 지웠어요.', () => { M.S.settings.users = M.S.settings.users.filter(u => u.email !== el.dataset.id); M.log('권한 삭제', el.dataset.id); }); M.render(); };
+  A.scope = el => { M.commit('열람 범위를 바꿨어요.', () => { M.S.settings.leaderScope = el.value; }); M.render(); };
+  A.preview = () => { M.ui.role = 'viewer'; M.ui.tab = 'projects'; M.render(); window.scrollTo(0, 0); M.toast('대표 · 팀장에게 보이는 보고용 화면이에요. 상단 [관리자로 돌아가기]로 복귀.', '', 3500); };
+  A.previewOff = () => { M.ui.role = 'admin'; M.render(); };
   A.tab = el => { M.ui.tab = el.dataset.id; M.render(); };
   A.charts = () => { M.ui.chartsOpen = !M.ui.chartsOpen; M.render(); };
   A.f = el => { M.ui.f[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value; M.render(); };

@@ -58,7 +58,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
     return { customer: c, key };
   };
   P.findDate = function (grid) {
-    for (let r = 0; r < Math.min(6, grid.length); r++) for (const x of grid[r] || []) {
+    for (let r = 0; r < Math.min(10, grid.length); r++) for (const x of grid[r] || []) {   // 위에 행이 끼어도 찾도록 10행까지
       if (isDate(x)) return new Date(x.getTime() + 12 * 3600e3).toISOString().slice(0, 10);   // 시간대(KST·UTC) 어느 쪽에서 읽어도 그 날짜
       if (typeof x === 'number' && x > 40000 && x < 50000) { const d = new Date(Date.UTC(1899, 11, 30) + x * 864e5); return d.toISOString().slice(0, 10); }
       const m = String(x || '').match(/(20\d\d)[.\-/ ]\s*(\d{1,2})[.\-/ ]\s*(\d{1,2})/); if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
@@ -87,7 +87,11 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
     const teamSheets = Object.keys(sheets).filter(n => /^R\d+$/.test(n));
     // 전체 리스트
     const roster = {}; const rs = sheets['전체 리스트'] || sheets['전체리스트'] || [];
-    rs.slice(1).forEach(r => { const nm = clean(r[0]); if (nm) roster[nm] = { name: nm, job: clean(r[1]), team: clean(r[2]) }; });
+    // 머리글(성명 · 직무 · 부서)을 찾아 열 위치를 정한다 — 위에 안내 행이 끼거나 열이 추가돼도 맥락으로 매칭 (R13)
+    let hr = rs.findIndex(r => (r || []).some(c => /^(성\s*명|이름)$/.test(clean(c)))); if (hr < 0) hr = 0;
+    const hrow = (rs[hr] || []).map(clean); const col = (re, dflt) => { const i = hrow.findIndex(c => re.test(c)); return i >= 0 ? i : dflt; };
+    const nc = col(/^(성\s*명|이름)$/, 0), jc = col(/직무|직책/, 1), tc = col(/부서|팀/, 2);
+    rs.slice(hr + 1).forEach(r => { const nm = clean((r || [])[nc]); if (nm && !/^(성\s*명|이름)$/.test(nm)) roster[nm] = { name: nm, job: clean(r[jc]), team: clean(r[tc]) }; });
     const R_TEAMS = Object.values(roster).map(v => v.team).filter(t => /^R/.test(t)).filter((t, i, a) => a.indexOf(t) === i).sort();
     const records = [], issues = [], sheetInfo = {};
     function add(sheet, kindLabel, text, col, rowPerson) {
@@ -117,8 +121,8 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
           if (clean(cells[gcol])) add(name, lastKind, cells[gcol], '금주');
         }
       } else if (det.type === 'B') {
-        const hdr = rows[det.hr].map(clean); const gcol = hdr.findIndex(c => c.indexOf('금주') >= 0);
-        for (let r = det.hr + 1; r < rows.length; r++) { const who = clean((rows[r] || [])[0]); const g = (rows[r] || [])[gcol];
+        const hdr = rows[det.hr].map(clean); const gcol = hdr.findIndex(c => c.indexOf('금주') >= 0); const ncol = Math.max(0, hdr.indexOf('이름'));   // 이름 열도 머리글로 (R13)
+        for (let r = det.hr + 1; r < rows.length; r++) { const who = clean((rows[r] || [])[ncol]); const g = (rows[r] || [])[gcol];
           if (who && who !== '비고' && clean(g)) add(name, 'PMO', g, '금주', who);
           else if (who && who !== '비고' && /^\[인력\d+\]$/.test(who)) records.push({ sheet: name, kind: 'PMO', kindRaw: '', customer: null, key: '(업무 미기재)', name: '(업무 미기재)', matched: false, people: [who], status: '정상', biz: '미분류', col: '금주', summary: '', text: '' }); }
       } else if (det.type === 'E') {

@@ -27,6 +27,14 @@ a{color:var(--brand)}.hide{display:none!important}.sp{flex:1}
 .top .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border-i);background:var(--card);border-radius:var(--r-pill);padding:5px 12px;font-size:12px;white-space:nowrap;color:var(--tx2);font-weight:600}
 .top select.inp{height:36px;padding:0 12px;border-radius:var(--r-pill);font-weight:600;color:var(--tx)}
 .wrap{max-width:1400px;width:100%;margin:0 auto;padding:22px 28px 90px;display:flex;flex-direction:column;gap:16px}
+/* 기준 주차 컨트롤 (상단 바) */
+.wk{display:flex;align-items:center;gap:6px;background:var(--brand-soft);border:1px solid var(--brand-line);border-radius:var(--r-lg);padding:4px 6px}
+.wk-b{width:30px;height:30px;border-radius:9px;border:0;background:var(--card);color:var(--brand-s);display:grid;place-items:center;cursor:pointer;box-shadow:var(--sh)}.wk-b[disabled]{opacity:.35;cursor:not-allowed}
+.wk-c{display:flex;flex-direction:column;align-items:flex-start;padding:0 6px;min-width:180px}
+.wk-c small{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;color:var(--brand-s);letter-spacing:.04em;text-transform:uppercase}
+.wk-s{border:0;background:none;font-family:var(--head);font-weight:800;font-size:16px;color:var(--navy);padding:0;height:22px;cursor:pointer;max-width:260px}
+.wk-c em{font-style:normal;font-size:11px;color:var(--tx2);font-weight:600}
+.card-hd .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none}.card-hd .ic.k1{background:var(--k1-s);color:var(--k1)}.card-hd .ic.k3{background:var(--k3-s);color:var(--k3)}.card-hd .ic.k4{background:var(--k4-s);color:var(--k4)}
 /* 버튼 · 입력 */
 .btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:var(--r-md);border:1px solid var(--border-i);background:var(--card);font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap;text-decoration:none;color:var(--tx)}
 .btn:hover{box-shadow:var(--sh)}.btn-primary{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:var(--sh-md)}.btn-primary:hover{background:var(--brand-s)}
@@ -114,5 +122,5 @@ a{color:var(--brand)}.hide{display:none!important}.sp{flex:1}
 @media (max-width:700px){
   .shell{flex-direction:column}.sb{position:static;height:auto;width:100%;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;padding:0 10px;border-right:0;border-bottom:1px solid var(--border);gap:4px;align-items:center}
   .sb-logo{border:0;height:52px;padding:0 4px;margin:0}.sb-logo img{height:24px;width:auto;object-fit:contain}.sb-ft{display:none}.sb-i{width:auto;white-space:nowrap;padding:7px 10px;gap:6px}.sb-i span.t{display:inline}.sb-i svg{width:16px;height:16px}
-  .top{padding:0 14px;height:56px;gap:8px;position:static}.top .sub,.top .pill.hdonly{display:none}.top h1{font-size:15px}.wrap{padding:14px 14px 80px}.kpis{grid-template-columns:1fr 1fr}.kpi .v{font-size:24px}.sum{max-width:220px}.chart{height:170px}}
+  .top{padding:0 14px;height:auto;min-height:56px;gap:8px;position:static;flex-wrap:wrap;padding:8px 14px}.top .sub,.top .pill.hdonly{display:none}.wk{order:3;width:100%}.wk-c{flex:1}.top h1{font-size:15px}.wrap{padding:14px 14px 80px}.kpis{grid-template-columns:1fr 1fr}.kpi .v{font-size:24px}.sum{max-width:220px}.chart{height:170px}}
 @media print{.sb,.top .btn,.filters,.tst-w,.ov{display:none!important}body{background:#fff}.card,.kpi,.bc{box-shadow:none;break-inside:avoid}}

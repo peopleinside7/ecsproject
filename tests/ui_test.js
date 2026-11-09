@@ -46,6 +46,38 @@ const ctx = {}; ctx.window = ctx; ctx.self = ctx; vm.createContext(ctx); vm.runI
   const pr = X.utils.sheet_to_json(wb.Sheets['프로젝트'], { header: 1 }); ok(pr.length - 1 === W2.projects.length && pr[0][0] === '주차', '프로젝트 탭 행 수');
   // 새로고침 보존
   await p.reload(); await p.waitForTimeout(500); ok(await p.$('.kpis'), '새로고침 후 대시보드 유지'); ok((await p.textContent('.top')).includes('2026.08.11'), '주차 선택 유지');
+  // ---- 시뮬레이션: 이번 주차(2026-11-09) 팀장 12명 순차 업로드 → 취합 → 주차 전환 → 강제 삭제 → 권한 → 미리보기 ----
+  await p.setViewportSize({ width: 1440, height: 900 }); await p.click('[data-act=tab][data-id=admin]'); await p.waitForTimeout(300);
+  await p.click('[data-act=simTeams]'); await p.waitForTimeout(12 * 400 + 2500);
+  s = await S(); const W3 = s.weeks['2026-11-09']; ok(!!W3, '이번 주차 스냅샷 생성');
+  ok(W3 && Object.keys(W3.uploads || {}).filter(n => /^R\d+$/.test(n)).length === 12 && W3.R_TEAMS.every(t => W3.sheets[t]), '팀 시트 12개 모두 취합 (uploads 12)');
+  ok(W3 && W3.records.length === 234 && W3.kpi.stale.join() === 'R1,R7', '취합 결과 = 파일 전체 정제 결과 (234항목 · 미갱신 R1,R7)');
+  ok(W3 && W3.projects.some(x => /고객사901/.test(x.name) && x.change === '신규') && W3.ended && W3.ended.length >= 0, '신규 프로젝트 [고객사901] 변동=신규');
+  ok(W3 && W3.bench.some(b => b.name === '[인력82]' && b.fresh), 'R21 [인력82] 예비로 이동');
+  ok((await p.textContent('.top')).includes('2026.11.09'), '상단 기준 주차 = 이번 주');
+  const kTop = await p.textContent('.kpis'); ok(new RegExp(W3.kpi.assigned + '\\s*명').test(kTop) && new RegExp(W3.kpi.benchFresh + '\\s*명').test(kTop) && /R1 · R7/.test(kTop), '이번 주 KPI 표시: ' + kTop.replace(/\s+/g, ' ').slice(0, 100));
+  // 주차 전환
+  await p.selectOption('.wk-s', '2026-08-11'); await p.waitForTimeout(300); const k1 = await p.textContent('.kpis'); ok(/91\s*명/.test(k1) && /R1 · R31 · R7/.test(k1) && (await p.textContent('.top')).includes('2026.08.11'), '지난 주차로 전환 시 KPI 91명 · 미갱신 3');
+  await p.click('[data-act=weekStep][data-d="1"]'); await p.waitForTimeout(300); ok(new RegExp(W3.kpi.assigned + '\\s*명').test(await p.textContent('.kpis')), '▶ 다음 주차 버튼');
+  await p.click('.sb [data-act=tab][data-id=projects]'); await p.waitForTimeout(300); ok((await p.$$('tr.row')).length > 30 && (await p.textContent('.dt')).includes('[고객사901]'), '이번 주 목록에 신규 프로젝트');
+  // 강제 삭제 (R4) → 다시 정제
+  await p.click('[data-act=tab][data-id=admin]'); await p.waitForTimeout(300);
+  await p.click('[data-act=delSheet][data-id=R4]'); await p.waitForTimeout(200); await p.click('#ov [data-mo=ok]'); await p.waitForTimeout(800);
+  s = await S(); ok(!s.weeks['2026-11-09'].sheets.R4 && s.weeks['2026-11-09'].records.length === 234 - 15 && !s.weeks['2026-11-09'].projects.some(x => /고객사901/.test(x.name)), 'R4 강제 삭제 → 항목 ' + s.weeks['2026-11-09'].records.length + ' · [고객사901] 사라짐');
+  ok((await p.textContent('.wrap')).includes('미업로드'), '삭제된 팀은 미업로드 표시');
+  // 다시 올리기 (같은 주차에 합치기)
+  await p.selectOption('[data-act=upWeek]', '2026-11-09'); await p.waitForTimeout(200);
+  await p.evaluate(() => { const sh = MAP.readXlsx(MAP.b64buf(MAP.DEMO2_XLSX)); MAP.commit(null, () => MAP.runWeek({ R4: sh.R4 }, '2026-11-09', 'R4 재업로드.xlsx')); MAP.render(); }); await p.waitForTimeout(500);
+  s = await S(); ok(s.weeks['2026-11-09'].records.length === 234 && s.weeks['2026-11-09'].uploads.R4.file === 'R4 재업로드.xlsx', 'R4 재업로드 → 234 복구');
+  // 권한
+  await p.fill('#ue', 'leader-r4@회사도메인'); await p.fill('#un', 'R4 팀장'); await p.selectOption('#ur', '열람(자기 팀)'); await p.click('[data-act=userAdd]'); await p.waitForTimeout(300);
+  s = await S(); ok(s.settings.users.some(u => u.email === 'leader-r4@회사도메인' && u.role === '열람(자기 팀)'), '권한 등록 저장');
+  await p.selectOption('[data-act=userRole][data-id="leader-r4@회사도메인"]', '열람(전체)'); await p.waitForTimeout(300); s = await S(); ok(s.settings.users.find(u => u.email === 'leader-r4@회사도메인').role === '열람(전체)', '역할 변경');
+  await p.click('[data-act=userDel][data-id="leader-r4@회사도메인"]'); await p.waitForTimeout(300); s = await S(); ok(!s.settings.users.some(u => u.email === 'leader-r4@회사도메인'), '권한 삭제');
+  // 미리보기(대표 · 팀장 화면): 관리자 메뉴 없음
+  await p.click('[data-act=preview]'); await p.waitForTimeout(300); ok(!(await p.$('[data-act=tab][data-id=admin]')) && !!(await p.$('[data-act=previewOff]')) && !!(await p.$('.kpis')), '미리보기: 관리자 메뉴 숨김');
+  await p.click('.sb [data-act=previewOff]'); await p.waitForTimeout(300); ok(!!(await p.$('[data-act=tab][data-id=admin]')), '관리자 복귀');
+  await p.reload(); await p.waitForTimeout(600); ok((await p.textContent('.top')).includes('2026.11.09') && Object.keys((await S()).weeks).length === 2, '새로고침 후 2개 주차 유지 · 최신 주차 표시');
   // 모바일
   await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300);
   ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), '모바일 가로 넘침 없음');

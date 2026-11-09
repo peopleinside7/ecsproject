@@ -26,6 +26,11 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
     cal: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
     up: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
     down: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 5v14M5 12l7 7 7-7"/></svg>',
+    shieldL: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+    left: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M15 5l-7 7 7 7"/></svg>',
+    right: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M9 5l7 7-7 7"/></svg>',
+    eye: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    trash: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
     upload: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 20h16"/></svg>'
   };
 
@@ -41,29 +46,39 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
       <a class="sb-i ${on('projects')}" data-act="tab" data-id="projects">${ICON.grid}<span class="t">전사 프로젝트 현황</span></a>
       <a class="sb-i ${on('bench')}" data-act="tab" data-id="bench">${ICON.people}<span class="t">예비 인력 (Bench)</span></a>
       <a class="sb-i off" title="2차 — 스킬 데이터 정리 후">${ICON.plane}<span class="t">인력 파견 추천</span><span class="b">2차</span></a>
-      <div class="sb-sec">관리</div>
-      <a class="sb-i ${on('admin')}" data-act="tab" data-id="admin">${ICON.cog}<span class="t">운영자</span>${W && W.issues.length ? `<span class="b b-danger">${W.issues.length}</span>` : ''}</a>
-      <div class="sb-card"><b>매주 수요일 10:00 마감</b><p>팀장 주간회의 시트가 10:30에 자동 정제됩니다. 프로토타입에서는 [주간 동기화]로 엑셀을 올려 주세요.</p></div>
+      <div class="sb-card"><b>매주 수요일 10:00 마감</b><p>팀장 주간회의 시트가 10:30에 자동 정제됩니다. 프로토타입에서는 [관리자 › 업로드]로 엑셀을 올려 주세요.</p></div>
+      ${M.ui.role === 'viewer' ? `<a class="sb-i" data-act="previewOff">${ICON.cog}<span class="t">관리자로 돌아가기</span></a>` : `<div class="sb-sec">관리</div>
+      <a class="sb-i ${on('admin')}" data-act="tab" data-id="admin">${ICON.shieldL}<span class="t">관리자 (Admin)</span>${W && W.issues.length ? `<span class="b b-danger">${W.issues.length}</span>` : ''}</a>`}
       <div class="sb-ft">ECS 인력 가동 맵 ${h(M.VER)}<br>보안 필터링 · 금액/단가 차단</div></aside>`;
   }
   function top(W) {
     const weeks = M.weeks();
     return `<header class="top"><div><h1>전사 프로젝트 & 인력 가동 대시보드</h1><div class="sub">Security Filtered View · Weekly Sync</div></div><span class="sp"></span>
       <span class="pill hdonly">${ICON.shield} 보안 필터링 적용 (금액/단가 차단)</span>
-      ${weeks.length ? `<span class="pill" style="padding:0 0 0 12px;gap:2px">${ICON.cal}<select class="inp" data-act="week" aria-label="주차" style="border:0;height:34px">${weeks.map(w => `<option value="${w}" ${W && W.week === w ? 'selected' : ''}>${dtxt(w)} 주차</option>`).join('')}</select></span>` : ''}
-      <button class="btn btn-primary" data-act="sync">${ICON.upload} 주간 동기화</button></header>`;
+      ${weeks.length ? weekCtl(W, weeks) : ''}
+      ${M.ui.role === 'viewer' ? `<button class="btn" data-act="previewOff">${ICON.cog} 관리자로 돌아가기</button>` : `<button class="btn btn-primary" data-act="sync">${ICON.upload} 주간 동기화</button>`}</header>`;
+  }
+  const ltxt = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? String(iso).slice(0, 16) : d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };   // 보는 사람 시간대
+  const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+  const wtxt = w => w ? dtxt(w) + ' (' + DOW[new Date(w + 'T12:00:00').getDay()] + ')' : '없음';
+  function weekCtl(W, weeks) {
+    const i = weeks.indexOf(M.ui.week); const fresh = W ? Object.keys(W.sheetInfo).filter(n => W.sheetInfo[n].fresh).length : 0, all = W ? Object.keys(W.sheetInfo).length : 0;
+    return `<div class="wk"><button class="wk-b" data-act="weekStep" data-d="-1" ${i > 0 ? '' : 'disabled'} title="이전 주차">${ICON.left}</button>
+      <div class="wk-c"><small>${ICON.cal} 보고 기준 주차</small><select class="wk-s" data-act="week" aria-label="주차">${weeks.map(w => `<option value="${w}" ${W && W.week === w ? 'selected' : ''}>${wtxt(w)} 주차</option>`).join('')}</select><em>${all ? `${all}팀 중 ${fresh}팀 갱신 · 항목 ${W.records.length}` : ''}</em></div>
+      <button class="wk-b" data-act="weekStep" data-d="1" ${i < weeks.length - 1 ? '' : 'disabled'} title="다음 주차">${ICON.right}</button></div>`;
   }
   function welcome() {
     return `<div class="card"><div class="card-bd"><h2 style="font-size:20px;margin-bottom:6px">주간회의 시트를 올리면 대시보드가 그려집니다</h2><p style="color:var(--tx2);margin:0 0 14px">구글시트 「주간회의_FY26」를 엑셀(.xlsx)로 내려받아 올려 주세요. 전체 리스트 탭과 팀 탭(R1 ~ R7)을 읽습니다. 금액(ERP) 탭은 읽지 않아요. 실제 운영에서는 이 단계가 매주 수요일 10:30에 자동으로 돌아갑니다.</p>
-      <div class="drop" data-act="dropzone"><b>여기에 엑셀을 끌어다 놓거나</b> <button class="btn" data-act="sync">파일 선택</button>${M.DEMO ? ' <button class="btn" data-act="demo">데모 데이터(익명화 주간회의)로 보기</button>' : ''}</div></div></div>`;
+      <div class="drop" data-act="dropzone"><b>여기에 엑셀을 끌어다 놓거나</b> <button class="btn" data-act="sync">파일 선택</button>${M.DEMO ? ' <button class="btn" data-act="demo">데모: 지난 주차(2026.08.11) 한 번에 올리기</button> <button class="btn" data-act="simTeams">데모: 이번 주차(2026.11.09) 팀장 12명 순차 업로드 시뮬레이션</button>' : ''}</div></div></div>`;
   }
   function body(W) {
     const k = W.kpi, f = M.ui.f;
     const prev = M.weeks().filter(w => w < W.week).pop(); const pk = prev ? M.S.weeks[prev].kpi : null;
     const live = W.projects.filter(p => M.statusOf(p) !== '완료').length;
     const delta = pk ? live - pk.projects : null;
-    const TITLE = { projects: '전사 프로젝트 현황', bench: '예비 인력 (Bench) 목록', admin: '운영자' };
-    const hello = `<div class="hello"><div><h2>${TITLE[M.ui.tab] || TITLE.projects}</h2><p>${dtxt(W.week)} 주차 기준 · 팀장 주간회의 시트 ${W.R_TEAMS.length}개에서 자동 정제 · 항목 ${W.records.length}건</p></div><span class="sp"></span><button class="btn btn-sm btn-ghost" data-act="charts">${M.ui.chartsOpen ? '차트 접기' : '차트 열기'}</button></div>`;
+    if (M.ui.role === 'viewer' && M.ui.tab === 'admin') M.ui.tab = 'projects';
+    const TITLE = { projects: '전사 프로젝트 현황', bench: '예비 인력 (Bench) 목록', admin: '관리자 (Admin)' };
+    const hello = `<div class="hello"><div><h2>${TITLE[M.ui.tab] || TITLE.projects} <span class="b b-brand" style="font-size:12.5px;vertical-align:middle">${wtxt(W.week)} 주차</span></h2><p>팀장 주간회의 시트 ${W.R_TEAMS.length}개에서 자동 정제 · 항목 ${W.records.length}건 · 마지막 취합 ${ltxt(W.at)}</p></div><span class="sp"></span>${M.ui.role === 'viewer' ? '<span class="b b-info">' + ICON.eye + ' 보고용 화면 미리보기</span>' : ''}<button class="btn btn-sm btn-ghost" data-act="charts">${M.ui.chartsOpen ? '차트 접기' : '차트 열기'}</button></div>`;
     const kpis = `<div class="kpis">
       ${kpi('진행 중 프로젝트', live, '건', delta === null ? '<b>첫 주차</b>' : `<b>${delta >= 0 ? ICON.up : ICON.down} ${Math.abs(delta)}건</b> 전주 대비`, 'projects', ICON.folder, 'k1 ' + (delta === null ? 'gray' : ''))}
       ${kpi('투입 인력', k.assigned, '명', `<b>${k.rate}%</b> R계열 가동률`, 'projects', ICON.users, 'k2')}
@@ -81,7 +96,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
       <label><input type="checkbox" data-act="f" data-k="stale" ${f.stale ? 'checked' : ''}> 미갱신 시트 포함</label><button class="btn btn-sm btn-ghost" data-act="freset">필터 초기화</button></div></div>`;
     return hello + kpis + charts + tabs + filters + ({ projects: projectsTab, bench: benchTab, admin: adminTab }[M.ui.tab] || projectsTab)(W);
   }
-  const kpi = (lb, v, unit, ds, go, ic, cls) => { const c = (cls || '').split(' '); return `<div class="kpi ${c[0]}" data-act="tab" data-id="${go}"><div class="kh"><span class="ic">${ic}</span><span class="lb">${lb}</span></div><div class="v">${v}<small>${unit}</small></div><div class="ds ${c[1] || ''}">${ds}</div></div>`; };
+  const kpi = (lb, v, unit, ds, go, ic, cls) => { const c = (cls || '').split(' '); if (M.ui.role === 'viewer' && go === 'admin') go = 'projects'; return `<div class="kpi ${c[0]}" data-act="tab" data-id="${go}"><div class="kh"><span class="ic">${ic}</span><span class="lb">${lb}</span></div><div class="v">${v}<small>${unit}</small></div><div class="ds ${c[1] || ''}">${ds}</div></div>`; };
   function bars(W) {
     return `<div class="chart"><div class="yax"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span></div><div class="bars">${W.R_TEAMS.map(t => { const v = W.byTeam[t]; const pct = v.rate === null ? 60 : v.rate; return `<div class="bar ${v.fresh ? '' : 'stale'} ${v.noName ? 'nn' : ''}" title="${t} 투입 ${v.assigned}/${v.members}명${v.fresh ? '' : ' · 미갱신'}${v.noName ? ' · 판정불가' : ''}"><span class="tag">${v.rate === null ? '—' : v.rate + '%'}</span><div class="trk"><i style="height:${Math.max(6, pct)}%"></i></div><small>${t}</small></div>`; }).join('')}</div></div>`;
   }
@@ -131,13 +146,27 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
 
   // ---------- 운영자 ----------
   function adminTab(W) {
-    const dictN = Object.keys(M.S.dict).length;
-    return `<div class="grid2">
-      <div class="card"><div class="card-hd"><h3>시트 인식 · 갱신 상태</h3><span class="note">기준 주차 ${dtxt(W.week)} · 파일 ${h(W.file || '')}</span></div><div class="tw"><table class="dt"><tr><th>시트</th><th>유형</th><th>작성일</th><th>갱신</th><th>항목</th></tr>
-        ${Object.keys(W.sheetInfo).map(n => { const i = W.sheetInfo[n]; return `<tr><td><b>${n}</b></td><td>${i.type}</td><td class="nw">${dtxt(i.date)}</td><td>${i.fresh ? '<span class="b b-ok">이번 주</span>' : '<span class="b b-warn">미갱신</span>'}</td><td class="num">${W.records.filter(r => r.sheet === n).length}</td></tr>`; }).join('')}</table></div>
-        <div class="card-bd note">유형 A 구분×전주/금주 · B 사람 행 · C PM 운용 요약 · D 솔루션 매트릭스(이름 없음) · E 담당자 열</div></div>
+    const dictN = Object.keys(M.S.dict).length; const weeks = M.weeks(); const st = M.S.settings; const ups = W.uploads || {};
+    const upload = `<div class="card"><div class="card-hd"><span class="ic k1">${ICON.upload}</span><h3>업로드 · 취합</h3><span class="note">팀장이 올린 시트가 같은 주차에 합쳐집니다 (같은 팀 시트는 최신 파일로 교체)</span></div>
+      <div class="card-bd" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <label class="note">올릴 주차</label><select class="inp sm" data-act="upWeek"><option value="">파일 작성일로 새 주차</option>${weeks.map(w => `<option value="${w}" ${M.ui.upWeek === w ? 'selected' : ''}>${wtxt(w)} 주차에 합치기</option>`).join('')}</select>
+        <button class="btn btn-sm" data-act="sync">${ICON.upload} 엑셀 올리기 (전체 또는 팀 시트만)</button>
+        ${M.DEMO ? `<span class="sp"></span><button class="btn btn-sm" data-act="simTeams">시뮬레이션: 이번 주(2026.11.09) 팀장 12명 순차 업로드</button><button class="btn btn-sm btn-ghost" data-act="demo2">이번 주 파일 한 번에</button>` : ''}</div>
+      <div class="tw"><table class="dt"><tr><th>팀 시트</th><th>유형</th><th>작성일</th><th>갱신</th><th>항목</th><th>업로드</th><th>파일</th><th></th></tr>
+        ${W.R_TEAMS.map(n => { const i = W.sheetInfo[n], u = ups[n]; return `<tr><td><b>${n}</b></td><td>${i ? i.type : '<span class="b b-danger">없음</span>'}</td><td class="nw">${i ? dtxt(i.date) : '-'}</td><td>${!i ? '<span class="b b-danger dot">미업로드</span>' : i.fresh ? '<span class="b b-ok dot">이번 주</span>' : '<span class="b b-warn dot">미갱신</span>'}</td><td class="num">${W.records.filter(r => r.sheet === n).length}</td><td class="nw note">${u ? ltxt(u.at) : '-'}</td><td class="note" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${u ? h(u.file) : (i ? '(주차 파일에 포함)' : '')}</td><td class="nw">${i ? `<button class="btn btn-xs btn-ghost" data-act="delSheet" data-w="${W.week}" data-id="${n}" title="이 시트를 이번 주차에서 강제 삭제">${ICON.trash} 강제 삭제</button>` : ''}</td></tr>`; }).join('')}</table></div></div>`;
+    const data = `<div class="card"><div class="card-hd"><span class="ic k4">${ICON.trash}</span><h3>데이터 관리</h3></div>
+      <div class="card-bd"><div class="note" style="margin-bottom:6px">주차 스냅샷</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        ${weeks.map(w => `<span class="chip ${w === W.week ? '' : 't'}">${wtxt(w)} <small>${M.S.weeks[w].records.length}항목 · ${M.teamSheetsOf(M.S.weeks[w].sheets).length}팀</small> <button class="btn btn-xs btn-ghost" data-act="delWeek" data-id="${w}" title="이 주차 삭제">×</button></span>`).join('')}</div>
+        <div class="note" style="margin:12px 0 6px">상태 덮어쓰기(운영자 수정) ${Object.keys(M.S.overrides).length}건</div><div>${Object.keys(M.S.overrides).map(k => `<span class="chip">${h(k)} <small>→ ${h(M.S.overrides[k].status)}</small> <button class="btn btn-xs btn-ghost" data-act="delOv" data-id="${h(k)}">×</button></span>`).join('') || '<span class="note">없음</span>'}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-sm" data-act="exportXlsx">보고용 시트 양식으로 내보내기 (엑셀)</button><button class="btn btn-sm" data-act="dictXlsx">사전 엑셀 내려받기</button><span class="sp"></span><button class="btn btn-sm btn-danger" data-act="resetAll">전체 초기화</button></div></div></div>`;
+    const users = `<div class="card"><div class="card-hd"><span class="ic k3">${ICON.shieldL}</span><h3>권한 관리</h3><span class="note">회사 구글 계정(메일)으로 로그인한 사람만 링크로 열람 · 관리자만 이 화면</span><span class="sp"></span><button class="btn btn-sm" data-act="preview">${ICON.eye} 대표 · 팀장 화면 미리보기</button></div>
+      <div class="tw"><table class="dt"><tr><th>구글 계정(메일)</th><th>이름 · 직책</th><th>역할</th><th></th></tr>
+        ${st.users.map(u => `<tr><td class="nw"><b>${h(u.email)}</b></td><td>${h(u.name)}</td><td><select class="inp sm" data-act="userRole" data-id="${h(u.email)}">${M.ROLES.map(r => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></td><td class="nw"><button class="btn btn-xs btn-ghost" data-act="userDel" data-id="${h(u.email)}">${ICON.trash}</button></td></tr>`).join('')}
+        <tr><td><input class="inp sm" id="ue" placeholder="예: leader-r4@회사도메인" style="width:100%"></td><td><input class="inp sm" id="un" placeholder="이름 · 직책" style="width:100%"></td><td><select class="inp sm" id="ur">${M.ROLES.map(r => `<option>${r}</option>`).join('')}</select></td><td class="nw"><button class="btn btn-xs" data-act="userAdd">등록</button></td></tr></table></div>
+      <div class="card-bd" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="note">팀장 열람 범위</label><select class="inp sm" data-act="scope"><option value="all" ${st.leaderScope === 'all' ? 'selected' : ''}>전체 팀 열람 (확정)</option><option value="own" ${st.leaderScope === 'own' ? 'selected' : ''}>자기 팀만</option></select><span class="note">· 가용 판정 제외 부서 ${st.excludeDepts.join(', ')} · 마감 ${h(st.deadline)}</span></div></div>`;
+    return upload + data + users + `
       <div class="card"><div class="card-hd"><h3>매핑 오류</h3><span class="b ${W.issues.length ? 'b-danger' : 'b-ok'}">${W.issues.length}건</span></div><div class="tw"><table class="dt"><tr><th>시트</th><th>유형</th><th>내용</th></tr>${W.issues.length ? W.issues.map(i => `<tr><td>${h(i.sheet)}</td><td>${h(i.type)}</td><td>${h(i.text)}</td></tr>`).join('') : '<tr><td colspan="3" class="empty">오류가 없어요.</td></tr>'}</table></div>
-        <div class="card-bd note">이름 미확인 → 전체리스트에 추가하거나 익명화를 맞춰 주세요. 작성일 없음 → 시트 첫 줄에 날짜를 적어 주세요(운영에서는 수정 시각으로 대체).</div></div></div>
+        <div class="card-bd note">이름 미확인 → 전체리스트에 추가하거나 익명화를 맞춰 주세요. 작성일 없음 → 시트 첫 줄에 날짜를 적어 주세요(운영에서는 수정 시각으로 대체). 유형 A 구분×전주/금주 · B 사람 행 · C PM 운용 요약 · D 솔루션 매트릭스(이름 없음) · E 담당자 열</div></div>
       <div class="card"><div class="card-hd"><h3>프로젝트 표준명 사전</h3><span class="b b-brand">등록 ${dictN}</span><span class="b ${W.hints.length ? 'b-warn' : 'b-ok'}">등록 후보 ${W.hints.length}</span><span class="sp"></span>
         <button class="btn btn-sm" data-act="dictAll" ${W.hints.length ? '' : 'disabled'}>후보 전부 임시 이름으로 등록</button><button class="btn btn-sm" data-act="dictXlsx">사전 엑셀 내려받기</button></div>
         <div class="card-bd note" style="padding-bottom:0">같은 프로젝트를 팀마다 다르게 적어도 하나로 묶으려면 표준명을 정해 주세요. 한 번 등록하면 다음 주부터 자동 적용됩니다(R3). 표준명이 같으면 담당팀이 합쳐집니다. 등록 후 [다시 정제]를 누르세요.</div>
@@ -145,9 +174,6 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
         ${W.hints.map((x, i) => `<tr><td class="nw">${h(x.customer)}</td><td>${h(x.title)}</td><td class="nw">${x.sheets.map(s => `<span class="team">${s}</span>`).join('')}</td><td><input class="inp sm" id="dn${i}" value="${h(x.name)}"></td><td><select class="inp sm" id="db${i}">${Object.keys(BIZ_COLORS).map(b => `<option ${x.biz === b ? 'selected' : ''}>${b}</option>`).join('')}</select></td><td><button class="btn btn-xs" data-act="dictAdd" data-key="${h(x.key)}" data-i="${i}">등록</button></td></tr>`).join('')}
         ${Object.keys(M.S.dict).map(k => { const d = M.S.dict[k]; return `<tr style="background:var(--muted-2)"><td class="nw">${h(k.split('|')[0])}</td><td>${h(k.split('|')[1])}</td><td></td><td><b>${h(d.name)}</b></td><td>${h(d.biz || '')}</td><td><button class="btn btn-xs btn-ghost" data-act="dictDel" data-key="${h(k)}">삭제</button></td></tr>`; }).join('')}</table></div>
         <div class="card-bd"><button class="btn btn-primary" data-act="rerun">다시 정제 (사전 반영)</button> <span class="note">이번 주차 스냅샷을 현재 사전으로 다시 계산합니다.</span></div></div>
-      <div class="card"><div class="card-hd"><h3>주차 스냅샷 · 데이터</h3></div><div class="card-bd" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        ${M.weeks().map(w => `<span class="chip ${w === W.week ? '' : 't'}">${dtxt(w)} <small>${M.S.weeks[w].records.length}항목</small> <button class="btn btn-xs btn-ghost" data-act="delWeek" data-id="${w}" title="이 주차 삭제">×</button></span>`).join('')}
-        <span class="sp"></span><button class="btn btn-sm" data-act="exportXlsx">보고용 시트 양식으로 내보내기 (엑셀)</button><button class="btn btn-sm btn-danger" data-act="resetAll">전체 초기화</button></div>
-        <div class="card-bd note">실제 운영에서는 이 스냅샷이 강현주 차장 계정의 보고용 시트 7개 탭에 쌓입니다. 내보내기는 그 탭 구조(프로젝트 · 투입 · 예비 · 이력 · 사전 · 오류 · 설정)와 같습니다.</div></div>`;
+`;
   }
 })(MAP);
