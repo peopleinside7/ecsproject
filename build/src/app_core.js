@@ -34,6 +34,9 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
     const uploads = Object.assign({}, prevW ? prevW.uploads : {}); const at = new Date().toISOString();
     if (!opt.rerun) Object.keys(sheets).forEach(n => { uploads[n] = { at, file: fileName || '' }; });
     if (prevW) sheets = Object.assign({}, prevW.sheets, sheets);
+    // v0.4.7: 직원 명단은 구글시트 [전체 리스트] 탭(인사 담당 관리)에서 읽는다 — 없으면 예비 · 가동률이 0으로 그려지므로 멈추고 알린다
+    const rs = sheets['전체 리스트'] || sheets['전체리스트'];
+    if (!rs || !rs.some(r => (r || []).some(c => c !== null && String(c).trim() !== ''))) throw new Error('[전체 리스트] 탭이 없어요 — 구글시트 「주간회의_FY26」의 [전체 리스트] 탭(인사 담당 관리)이 들어 있는 파일을 올려 주세요. 팀 시트만 올릴 때는 그 주차에 전체 리스트가 먼저 올라와 있어야 해요.');
     const res = M.parse.run(sheets, { week: weekHint || null, dict: M.S.dict });
     if (!res.week) throw new Error('작성일을 찾지 못했어요. 시트 첫 줄에 날짜가 있어야 해요.');
     M.adjustBench(res);

@@ -69,7 +69,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
       <button class="wk-b" data-act="weekStep" data-d="1" ${i < weeks.length - 1 ? '' : 'disabled'} title="다음 주차">${ICON.right}</button></div>`;
   }
   function welcome() {
-    return `<div class="card"><div class="card-bd"><h2 style="font-size:20px;margin-bottom:6px">주간회의 시트를 올리면 대시보드가 그려집니다</h2><p style="color:var(--tx2);margin:0 0 14px">구글시트 「주간회의_FY26」를 엑셀(.xlsx)로 내려받아 올려 주세요. 전체 리스트 탭과 팀 탭(R1 ~ R7)을 읽습니다. 금액(ERP) 탭은 읽지 않아요. 실제 운영에서는 이 단계가 매주 수요일 10:30에 자동으로 돌아갑니다.</p>
+    return `<div class="card"><div class="card-bd"><h2 style="font-size:20px;margin-bottom:6px">주간회의 시트를 올리면 대시보드가 그려집니다</h2><p style="color:var(--tx2);margin:0 0 14px">구글시트 「주간회의_FY26」를 엑셀(.xlsx)로 내려받아 올려 주세요. 전체 리스트 탭(직원 명단 — 인사 담당이 입퇴사 때 수정)과 팀 탭(R1 ~ R7)을 읽습니다. 전체 리스트 탭이 없으면 예비 인력 · 가동률을 계산할 수 없어 올리기를 멈춥니다. 금액(ERP) 탭은 읽지 않아요. 실제 운영에서는 이 단계가 매주 수요일 10:30에 자동으로 돌아갑니다.</p>
       <div class="drop" data-act="dropzone"><b>여기에 엑셀을 끌어다 놓거나</b> <button class="btn" data-act="pick">파일 선택</button>${M.DEMO ? ' <button class="btn" data-act="demo">데모: 지난 주차(2026.08.11) 한 번에 올리기</button> <button class="btn" data-act="simTeams">데모: 이번 주차(2026.11.09) 팀장 12명 순차 업로드 시뮬레이션</button>' : ''}</div></div></div>`;
   }
   function body(W) {
@@ -167,6 +167,21 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
     return ({ projects: admProjects, weekly: admWeekly, bench: admBench, users: admUsers }[M.ui.adm] || admProjects)(W);
   }
   // ---- 관리자 › 주간업무 관리 (업로드 · 취합 · 주차) ----
+  // v0.4.7: [전체 리스트] — 구글시트에서 인사 담당이 입퇴사 때 고치는 탭. 이번 주차 명단과 전주 대비 변동을 보여 준다
+  function rosterCard(W) {
+    const R = W.roster || {}, names = Object.keys(R), up = (W.uploads || {})['전체 리스트'] || (W.uploads || {})['전체리스트'];
+    const rN = names.filter(n => /^R/.test(R[n].team)).length, mgr = names.filter(n => R[n].job === '관리자').length;
+    const prev = M.weeks().filter(w => w < W.week).pop(), P = prev ? (M.S.weeks[prev].roster || {}) : null;
+    const add = P ? names.filter(n => !P[n]) : [], gone = P ? Object.keys(P).filter(n => !R[n]) : [], moved = P ? names.filter(n => P[n] && P[n].team !== R[n].team) : [];
+    const list = (arr, f) => arr.length ? arr.map(f).join('') : '<span class="note">없음</span>';
+    return `<div class="card" data-k="roster"><div class="card-hd"><span class="ic k2">${ICON.users}</span><h3>전체 리스트 (직원 명단)</h3><span class="note">구글시트 [전체 리스트] 탭 · 인사 담당만 수정</span><span class="sp"></span><span class="b b-brand">${names.length}명 · R계열 ${rN}명${mgr ? ' · 관리자 ' + mgr + '명' : ''}</span></div>
+      <div class="card-bd">
+        <div class="note" style="margin-bottom:10px">반영: ${up ? ltxt(up.at) + ' 업로드' : '주차 파일에 포함'}${prev ? ` · 전주(${wtxt(prev)}) 대비` : ' · 첫 주차라 비교할 전주가 없어요'}</div>
+        ${P ? `<div class="rdiff" data-k="rdiff"><div><b>새로 들어옴 (입사) ${add.length}</b><br>${list(add, n => `<span class="chip">${h(n)}<small>${h(R[n].team)} · ${h(R[n].job)}</small></span>`)}</div>
+        <div style="margin-top:8px"><b>빠짐 (퇴사) ${gone.length}</b><br>${list(gone, n => `<span class="chip x">${h(n)}<small>${h(P[n].team)}</small></span>`)}</div>
+        <div style="margin-top:8px"><b>팀 이동 ${moved.length}</b><br>${list(moved, n => `<span class="chip t">${h(n)}<small>${h(P[n].team)} → ${h(R[n].team)}</small></span>`)}</div></div>` : ''}
+        <div class="note" style="margin-top:12px;line-height:1.7"><b>입퇴사 반영 규칙</b> (매주 수요일 10:00 마감 전) — 입사: 성명 · 직무 · 부서 한 줄 추가(팀 시트의 이름 표기와 글자까지 같게, 동명이인은 「홍길동(A)」처럼 양쪽 같게) · 퇴사: 행 삭제(팀 시트에 남아 있으면 「미확인 이름」으로 표시) · 팀 이동: 부서만 수정 · 교육 중인 신입: 명단에 넣고 [예비인력 관리]에서 「제외」 · 관리직: 직무를 「관리자」로(가동률 · 예비 계산 제외). 구글시트에서 이 탭은 [범위 보호]로 팀장 편집을 막아 두세요.</div></div></div>`;
+  }
   function admWeekly(W) {
     const weeks = M.weeks(); const ups = W.uploads || {};
     return `<div class="card"><div class="card-hd"><span class="ic k1">${ICON.upload}</span><h3>업로드 · 취합</h3><span class="note">팀장이 올린 시트가 같은 주차에 합쳐집니다 (같은 팀 시트는 최신 파일로 교체)</span></div>
@@ -176,6 +191,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
         ${M.DEMO ? `<span class="sp"></span><button class="btn btn-sm" data-act="simTeams">시뮬레이션: 이번 주(2026.11.09) 팀장 12명 순차 업로드</button><button class="btn btn-sm btn-ghost" data-act="demo2">이번 주 파일 한 번에</button>` : ''}</div>
       <div class="tw"><table class="dt"><tr><th>팀 시트</th><th>유형</th><th>작성일</th><th>갱신</th><th>항목</th><th>업로드</th><th>파일</th><th></th></tr>
         ${W.R_TEAMS.map(n => { const i = W.sheetInfo[n], u = ups[n]; return `<tr><td><b>${n}</b></td><td>${i ? i.type : '<span class="b b-danger">없음</span>'}</td><td class="nw">${i ? dtxt(i.date) : '-'}</td><td>${!i ? '<span class="b b-danger dot">미업로드</span>' : i.fresh ? '<span class="b b-ok dot">이번 주</span>' : '<span class="b b-warn dot">미갱신</span>'}</td><td class="num">${W.records.filter(r => r.sheet === n).length}</td><td class="nw note">${u ? ltxt(u.at) : '-'}</td><td class="note" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${u ? h(u.file) : (i ? '(주차 파일에 포함)' : '')}</td><td class="nw">${i ? `<button class="btn btn-xs btn-ghost" data-act="delSheet" data-w="${W.week}" data-id="${n}" title="이 시트를 이번 주차에서 강제 삭제">${ICON.trash} 강제 삭제</button>` : ''}</td></tr>`; }).join('')}</table></div></div>
+      ${rosterCard(W)}
       <div class="card"><div class="card-hd"><span class="ic k4">${ICON.trash}</span><h3>주차 스냅샷 · 데이터</h3></div>
       <div class="card-bd"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         ${weeks.map(w => `<span class="chip ${w === W.week ? '' : 't'}">${wtxt(w)} <small>${M.S.weeks[w].records.length}항목 · ${M.teamSheetsOf(M.S.weeks[w].sheets).length}팀</small> <button class="btn btn-xs btn-ghost" data-act="delWeek" data-id="${w}" title="이 주차 삭제">×</button></span>`).join('')}</div>

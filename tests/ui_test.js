@@ -46,6 +46,13 @@ const ctx = {}; ctx.window = ctx; ctx.self = ctx; vm.createContext(ctx); vm.runI
   await p.click('[data-act=dictAll]'); await p.waitForTimeout(300); s = await S(); const n = Object.keys(s.dict).length; ok(n === W.hints.length, '후보 전부 등록 ' + n);
   await p.click('[data-act=rerun]'); await p.waitForTimeout(1200); s = await S(); const W2 = s.weeks['2026-08-11'];
   ok(W2.hints.length === 0 && W2.projects.some(x => x.name === '테스트 표준명') && W2.records.length === 235, '다시 정제 후 후보 0 · 표준명 반영');
+  // v0.4.7 전체 리스트: 탭 없는 파일은 멈춤 · 관리자 화면에 명단 카드
+  { const before = JSON.stringify((await S()).weeks);
+    const r = await p.evaluate(() => { const ok = MAP.commit(null, () => { MAP.runWeek({ R2: [['2026-12-01'], ['테스트']] }, null, '팀시트만.xlsx'); }); return { ok, toast: (document.querySelector('.tst-w') || {}).textContent || '' }; });
+    ok(r.ok === false && /전체 리스트/.test(r.toast) && JSON.stringify((await S()).weeks) === before, '전체 리스트 없는 파일 → 멈추고 안내 · 저장 그대로: ' + r.toast.slice(0, 40)); }
+  await p.click('[data-act=adm][data-id=weekly]'); await p.waitForTimeout(200);
+  { const rt = (await p.textContent('[data-k=roster]')).replace(/\s+/g, ' '); const Wr = (await S()).weeks['2026-08-11']; const nR = Object.keys(Wr.roster).length;
+    ok(rt.includes(nR + '명') && rt.includes('입퇴사 반영 규칙') && rt.includes('첫 주차'), '전체 리스트 카드: ' + rt.slice(0, 80)); }
   // 내보내기 (7탭)
   await p.click('[data-act=adm][data-id=weekly]'); await p.waitForTimeout(200);
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-act=exportXlsx]')]);
@@ -61,6 +68,9 @@ const ctx = {}; ctx.window = ctx; ctx.self = ctx; vm.createContext(ctx); vm.runI
   ok(W3 && W3.records.length === 234 && W3.kpi.stale.join() === 'R1,R7', '취합 결과 = 파일 전체 정제 결과 (234항목 · 미갱신 R1,R7)');
   ok(W3 && W3.projects.some(x => /고객사901/.test(x.name) && x.change === '신규') && W3.ended && W3.ended.length >= 0, '신규 프로젝트 [고객사901] 변동=신규');
   ok(W3 && W3.bench.some(b => b.name === '[인력82]' && b.fresh), 'R21 [인력82] 예비로 이동');
+  { const W1 = s.weeks['2026-08-11']; const add = Object.keys(W3.roster).filter(n => !W1.roster[n]).length, gone = Object.keys(W1.roster).filter(n => !W3.roster[n]).length;
+    const dt = await p.evaluate(() => { MAP.ui.tab = 'admin'; MAP.ui.adm = 'weekly'; MAP.ui.week = '2026-11-09'; MAP.render(); const t = (document.querySelector('[data-k=rdiff]') || {}).textContent || ''; return t.replace(/\s+/g, ' '); });
+    ok(dt.includes('새로 들어옴 (입사) ' + add) && dt.includes('빠짐 (퇴사) ' + gone), `전주 대비 명단 변동 표시 (입사 ${add} · 퇴사 ${gone}): ` + dt.slice(0, 60)); }
   ok((await p.textContent('.top')).includes('2026.11.09'), '상단 기준 주차 = 이번 주');
   const kTop = await p.textContent('.kpis'); ok(new RegExp(W3.kpi.assigned + '\\s*명').test(kTop) && new RegExp(W3.kpi.benchFresh + '\\s*명').test(kTop) && /R1 · R7/.test(kTop), '이번 주 KPI 표시: ' + kTop.replace(/\s+/g, ' ').slice(0, 100));
   // 주차 전환
