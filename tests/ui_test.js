@@ -32,6 +32,10 @@ const ctx = {}; ctx.window = ctx; ctx.self = ctx; vm.createContext(ctx); vm.runI
   // 예비
   await p.click('[data-act=tab][data-id=bench]'); await p.waitForTimeout(300);
   ok((await p.$$('.bc')).length === W.bench.filter(x => x.fresh).length, '예비 카드 수 = 갱신 팀 예비');
+  { const bt = (await p.textContent('.kpis')).replace(/\s+/g, ' '); ok(new RegExp('즉시 투입 가능 ?' + W.kpi.benchFresh + ' ?명').test(bt) && bt.includes('철수 예정') && !bt.includes('진행 중 프로젝트') && !bt.includes('투입 인력'), '예비 화면 상단 = 예비 인력 KPI만: ' + bt.slice(0, 120));
+    ok(!(await p.$('[data-act=charts]')) && !(await p.$('.charts')) && !(await p.$('[data-act=f][data-k=kind]')) && !!(await p.$('[data-act=f][data-k=team]')) && (await p.textContent('.hello h2')).includes('예비 인력'), '예비 화면: 프로젝트 차트 · 구분/상태/사업영역 필터 숨김');
+    await p.click('[data-act=tab][data-id=projects]'); await p.waitForTimeout(200); ok((await p.textContent('.kpis')).includes('진행 중 프로젝트') && !!(await p.$('[data-act=f][data-k=kind]')), '프로젝트 화면으로 돌아오면 원래 상단');
+    await p.click('[data-act=tab][data-id=bench]'); await p.waitForTimeout(300); }
   await p.check('[data-act=f][data-k=stale]'); await p.waitForTimeout(300); ok((await p.$$('.bc')).length === W.bench.length, '미갱신 포함 시 전체 예비'); await p.click('[data-act=freset]');
   ok((await p.textContent('.wrap')).includes('미확인 이름'), '미확인 이름 목록');
   // 운영자: 사전 등록 → 다시 정제

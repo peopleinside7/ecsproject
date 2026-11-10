@@ -78,24 +78,32 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
     const live = W.projects.filter(p => M.statusOf(p) !== '완료').length;
     const delta = pk ? live - pk.projects : null;
     if (M.ui.role === 'viewer' && M.ui.tab === 'admin') M.ui.tab = 'projects';
+    const isB = M.ui.tab === 'bench';   // v0.4.6: 예비 인력 화면은 상단도 예비 인력 내용만
     const TITLE = { projects: '전사 프로젝트 현황', bench: '예비 인력 (Bench) 목록', admin: '관리자 (Admin)' };
-    const hello = `<div class="hello"><div><h2>${TITLE[M.ui.tab] || TITLE.projects} <span class="b b-brand" style="font-size:12.5px;vertical-align:middle">${wtxt(W.week)} 주차</span></h2><p>팀장 주간회의 시트 ${W.R_TEAMS.length}개에서 자동 정제 · 항목 ${W.records.length}건 · 마지막 취합 ${ltxt(W.at)}</p></div><span class="sp"></span>${M.ui.role === 'viewer' ? '<span class="b b-info">' + ICON.eye + ' 보고용 화면 미리보기</span>' : ''}${M.ui.tab === 'admin' ? '' : `<button class="btn btn-sm btn-ghost" data-act="charts">${M.ui.chartsOpen ? '차트 접기' : '차트 열기'}</button>`}</div>`;
+    const hello = `<div class="hello"><div><h2>${TITLE[M.ui.tab] || TITLE.projects} <span class="b b-brand" style="font-size:12.5px;vertical-align:middle">${wtxt(W.week)} 주차</span></h2><p>${isB ? `전체리스트 R계열 직원 중 이번 주 어느 팀 시트에도 이름이 없는 사람 · 미갱신 팀 포함 ${W.bench.length}명 · 마지막 취합 ${ltxt(W.at)}` : `팀장 주간회의 시트 ${W.R_TEAMS.length}개에서 자동 정제 · 항목 ${W.records.length}건 · 마지막 취합 ${ltxt(W.at)}`}</p></div><span class="sp"></span>${M.ui.role === 'viewer' ? '<span class="b b-info">' + ICON.eye + ' 보고용 화면 미리보기</span>' : ''}${M.ui.tab === 'admin' || isB ? '' : `<button class="btn btn-sm btn-ghost" data-act="charts">${M.ui.chartsOpen ? '차트 접기' : '차트 열기'}</button>`}</div>`;
     const kpis = `<div class="kpis">
       ${kpi('진행 중 프로젝트', live, '건', delta === null ? '<b>첫 주차</b>' : `<b>${delta >= 0 ? ICON.up : ICON.down} ${Math.abs(delta)}건</b> 전주 대비`, 'projects', ICON.folder, 'k1 ' + (delta === null ? 'gray' : ''))}
       ${kpi('투입 인력', k.assigned, '명', `<b>${k.rate}%</b> R계열 가동률`, 'projects', ICON.users, 'k2')}
       ${kpi('예비 인력 (Bench)', k.benchFresh, '명', `<b>철수 예정 ${k.leaving}명</b> · 미갱신 팀 포함 ${k.bench}명`, 'bench', ICON.bench, 'k3 ' + (k.benchFresh ? 'warn' : ''))}
       ${kpi('미갱신 시트', k.stale.length, '개', k.stale.length ? `<b>${k.stale.join(' · ')}</b>` : '<b>모두 이번 주</b>', 'admin', ICON.clock, 'k4 ' + (k.stale.length ? 'warn' : ''))}</div>`;
+    const bk = W.bench.filter(b => b.fresh && b.reason === '철수 예정(투입 중)').length, bAdd = W.bench.filter(b => b.manual).length, bRem = (W.benchRemoved || []).length;
+    const benchKpis = `<div class="kpis bkpis">
+      ${kpi('즉시 투입 가능', k.benchFresh, '명', `<b>미갱신 팀 포함 ${k.bench}명</b>`, 'bench', ICON.bench, 'k3 ' + (k.benchFresh ? 'warn' : ''))}
+      ${kpi('철수 예정 (투입 중)', bk, '명', '<b>1달 내 철수</b> · 팀장 시트 기준', 'bench', ICON.clock, 'k1')}
+      ${kpi('확인 필요 (미갱신 팀)', k.bench - k.benchFresh, '명', k.stale.length ? `<b>${k.stale.join(' · ')}</b> 시트 미갱신` : '<b>모두 이번 주</b>', 'bench', ICON.users, 'k4 ' + (k.bench - k.benchFresh ? 'warn' : 'gray'))}
+      ${kpi('운영자 조정', bAdd + bRem, '건', `<b>추가 ${bAdd} · 제외 ${bRem}</b>`, 'bench', ICON.people, 'k2 ' + (bAdd + bRem ? '' : 'gray'))}</div>`;
     const charts = M.ui.chartsOpen ? `<div class="charts"><div class="card"><div class="card-hd"><h3>팀별 가동률 (%)</h3><span class="sp"></span><span class="note">회색 = 미갱신 시트 · 빗금 = 이름 없는 양식(판정불가)</span></div><div class="card-bd">${bars(W)}</div></div>
       <div class="card"><div class="card-hd"><h3>구분별 비중</h3></div><div class="card-bd">${donut(k.kinds, KIND_COLORS)}</div></div></div>` : '';
     const tabs = '';
     const filters = M.ui.tab === 'admin' ? '' : `<div class="card"><div class="card-bd filters">
       <label>팀</label><select class="inp sm" data-act="f" data-k="team"><option value="">전체 팀 (R1 ~ R7)</option>${W.R_TEAMS.map(t => `<option ${f.team === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
-      <label>구분</label><select class="inp sm" data-act="f" data-k="kind"><option value="">전체</option>${M.parse.KINDS.map(x => `<option ${f.kind === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      ${isB ? '' : `<label>구분</label><select class="inp sm" data-act="f" data-k="kind"><option value="">전체</option>${M.parse.KINDS.map(x => `<option ${f.kind === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
       <label>상태</label><select class="inp sm" data-act="f" data-k="status"><option value="">전체</option>${['지원필요', '주의', '정상', '완료'].map(x => `<option ${f.status === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
-      <label>사업영역</label><select class="inp sm" data-act="f" data-k="biz"><option value="">전체</option>${Object.keys(BIZ_COLORS).map(x => `<option ${f.biz === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
-      <input class="inp sm search" placeholder="프로젝트명, 고객사, 직원 이름으로 검색…" data-act="q" value="${h(f.q)}">
+      <label>사업영역</label><select class="inp sm" data-act="f" data-k="biz"><option value="">전체</option>${Object.keys(BIZ_COLORS).map(x => `<option ${f.biz === x ? 'selected' : ''}>${x}</option>`).join('')}</select>`}
+      <input class="inp sm search" placeholder="${isB ? '직원 이름, 팀, 직무로 검색…' : '프로젝트명, 고객사, 직원 이름으로 검색…'}" data-act="q" value="${h(f.q)}">
       <label><input type="checkbox" data-act="f" data-k="stale" ${f.stale ? 'checked' : ''}> 미갱신 시트 포함</label><button class="btn btn-sm btn-ghost" data-act="freset">필터 초기화</button></div></div>`;
     if (M.ui.tab === 'admin') return hello + admNav(W) + kpis + adminTab(W);   // 관리자: 가로 메뉴가 맨 위, 차트는 생략
+    if (isB) return hello + benchKpis + filters + benchTab(W);
     return hello + kpis + charts + tabs + filters + ({ projects: projectsTab, bench: benchTab }[M.ui.tab] || projectsTab)(W);
   }
   const kpi = (lb, v, unit, ds, go, ic, cls) => { const c = (cls || '').split(' '); if (M.ui.role === 'viewer' && go === 'admin') go = 'projects'; return `<div class="kpi ${c[0]}" data-act="tab" data-id="${go}"><div class="kh"><span class="ic">${ic}</span><span class="lb">${lb}</span></div><div class="v">${v}<small>${unit}</small></div><div class="ds ${c[1] || ''}">${ds}</div></div>`; };
