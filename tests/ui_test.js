@@ -22,10 +22,12 @@ const ctx = {}; ctx.window = ctx; ctx.self = ctx; vm.createContext(ctx); vm.runI
   await p.click('tr.row'); await p.waitForTimeout(300); ok(await p.$('#ov .orig'), '모달에 원문'); ok((await p.textContent('#ov')).includes('자동 정규화'), '모달 안내문');
   await p.selectOption('[data-act=ovStatus]', '지원필요'); await p.waitForTimeout(300); await p.keyboard.press('Escape');
   s = await S(); ok(s.overrides[first] && s.overrides[first].status === '지원필요', '상태 덮어쓰기 저장 (R5)');
-  await p.waitForTimeout(100); ok((await p.textContent('tr.row td:nth-child(7)')).trim() === '지원필요', '목록 맨 위가 지원필요로');
+  await p.waitForTimeout(100); ok((await p.textContent('tr.row td:nth-child(6)')).trim() === '지원필요', '목록 맨 위가 지원필요로');
+  // v0.4.5 — 담당팀 열 삭제(투입 인력 칩에 팀명이 있어 중복): 머리글 7칸 · 「담당팀」 없음
+  const ths = await p.$$eval('.dt thead th', t => t.map(x => x.textContent.trim())); ok(ths.length === 7 && ths.indexOf('담당팀') < 0 && (await p.$$eval('tr.row', rs => rs.every(r => r.children.length === 7))), '프로젝트 목록 열 7개 · 담당팀 없음 ' + ths.join('|'));
   // 필터 · 검색
   await p.selectOption('[data-act=f][data-k=team]', 'R32'); await p.waitForTimeout(200);
-  ok((await p.$$('tr.row')).length > 0 && (await p.$$eval('tr.row', rs => rs.every(r => r.children[3].textContent.includes('R32')))), '팀 필터');
+  ok((await p.$$('tr.row')).length > 0 && (await p.$$eval('tr.row', rs => { const W = MAP.cur(); return rs.every(r => W.projects.find(x => x.name === r.dataset.id).teams.includes('R32')); })), '팀 필터(담당팀 열 없이 데이터로 확인)');
   await p.click('[data-act=freset]'); await p.fill('[data-act=q]', '[인력112]'); await p.waitForTimeout(400); ok((await p.$$('tr.row')).length >= 1 && (await p.textContent('.dt')).includes('[인력112]'), '이름 검색'); await p.click('[data-act=freset]');
   // 예비
   await p.click('[data-act=tab][data-id=bench]'); await p.waitForTimeout(300);
