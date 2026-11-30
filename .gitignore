@@ -5,3 +5,5 @@ node_modules/
 out/
 tools/pii_names.txt
 *.zip
+
+.clasprc.json

@@ -15,9 +15,11 @@
 
 ## 1. 이 앱이 무엇인가 (한 줄)
 
-팀장 12명이 각자 회사 구글 계정으로 쓰는 주간회의 구글시트(양식 그대로, 매주 덮어쓰기) → 강현주 차장 계정의 **보고용 시트**가 수요일 10:30 자동 정제 → 같은 계정의 **대시보드 웹앱** → 링크로 대표님 · 팀장 열람. 외부 서비스 0개, 비용 0원. (PRD 2장)
+팀장 12명이 각자 회사 구글 계정으로 쓰는 주간회의 구글시트(양식 그대로, 매주 덮어쓰기) → 강현주 차장 계정의 **Apps Script**가 수요일 10시대 자동 정제 → 같은 계정의 **「ECS MAP 데이터」 시트 + 드라이브 스냅샷**에 저장 → **Apps Script 웹 앱**(회사 도메인 내 사용자 + [권한] 탭 허용 목록)으로 대표님 · 팀장 열람. 외부 서비스 0개, 비용 0원. (PRD 2장 · 운영 전환 계획 2026-11-30)
 
-**이 저장소**는 그 정제 규칙(`parse.js`)과 대시보드 화면을 만들고 검사하는 곳이다. 로컬 프로토타입은 엑셀을 올려 브라우저(localStorage)에 저장하고, 같은 `parse.js`를 Apps Script에 그대로 올린다(STEP 3).
+**이 저장소**는 그 정제 규칙(`parse.js`)과 대시보드 화면을 만들고 검사하는 곳이다. 지금(v0.4.x)은 로컬 프로토타입(엑셀 올리기 → 브라우저 localStorage, Vercel 테스트 배포)이고, 같은 `parse.js` · 화면을 Apps Script로 옮긴다(v0.5 저장 어댑터 → v0.6 `Code.gs` · `--gas` 빌드 · 자동 배포 → v1.0 운영 전환, MAJOR · 사용자 승인).
+
+- 원격 세팅 가이드: `docs/구글세팅/ECS_MAP_원격세팅가이드_v2.html` (1차 구글 세팅 · 2차 회사 GitHub · Claude 연결). 1차용 `Code_원격세팅용.gs`는 `weeklySync` · `doGet` 이름을 유지해야 트리거 · 웹 앱 주소가 이어진다.
 
 ---
 
@@ -32,6 +34,7 @@
 ③ tests/run_all.sh                           # ALL PASS 아니면 커밋하지 않는다
 ④ CHANGELOG.md 맨 위에 항목 (요청 · 바꾼 것 · 함께 고친 것 · 검사 · 되돌리기)
 ⑤ git add -A && git commit -m "vX.Y.Z: <요약>" && git tag vX.Y.Z
+⑥ git push origin main --tags                # GitHub이 버전의 원본 (작업자 PC에 산출물을 남기지 않는다)
 ```
 ### 2.3 되돌리기 — `git tag backup/before-restore-<시각>` → `git checkout vX.Y.Z -- build/ tests/ tools/` → 새 PATCH 번호 → 빌드 · 검사 → 커밋 · 태그. `reset --hard` · 강제 push · 태그 삭제 금지. 브라우저 데이터는 git에 없으니 되돌리기 전 [운영자 › 보고용 내보내기]를 안내한다.
 
@@ -56,6 +59,12 @@
 | 금액 | ERP 탭 읽지 않음, 본문 금액 표현 `[금액]`으로 가림 |
 | 행·열 삽입(R13) | 열 위치는 머리글(구분·금주·이름·성명·직무·부서)로 찾는다. 고정 인덱스 금지 |
 | 취합 | 같은 주차에 올린 시트만 교체(팀별 순차 업로드), 시트별 업로드 기록 유지 |
+| 전체 리스트 (11-10) | 1단계 — 원본 구글시트에 [전체 리스트] 탭, 인사 담당만 수정(범위 보호). 탭이 없으면 정제를 멈춘다(v0.4.7) |
+| 운영 환경 (11-30) | **회사 Google Workspace(회사 도메인)**. 구글 Apps Script 웹 앱으로 전환 — 실행 · 데이터 · 로그인 · 배포는 구글, 코드 · 버전 원본은 GitHub |
+| 계정 (11-30) | 소유 = 강현주 차장 회사 계정, **백업 관리자 = 인사팀 과장 1명**(편집자 · [권한] 탭 관리자). 웹 앱 접근 = 회사 도메인 내 사용자 + [권한] 탭 허용 목록. 데이터 시트는 열람자에게 공유하지 않는다 |
+| 저장소 (11-30) | 지금은 `peopleinside7/ecsproject`(코치 개인, 비공개). **원격 2차에서 회사 GitHub 조직으로 이전**(이름 확인 중 — `ecs-project`는 이미 다른 조직이 사용). 이전 뒤 코치는 외부 협력자(쓰기), 지원 종료 시 회수 |
+| 수정 · 배포 (11-30) | 차장님 **Claude 회사 Team 계정** → `claude.ai/code`(웹) → PR → Actions 검사 → Merge = /dev 반영 → [운영 배포] = /exec. 자동 배포 로그인 정보는 차장님 계정 clasp를 Secret `CLASPRC_JSON`에만 |
+| 원본 시트 공유 (11-30 제안) | “링크가 있는 회사 사용자 편집” → 특정 사용자(팀장 · 대표 · 백업) 지정 + ERP 탭 보호. 원격 1차에서 차장님 확인 후 진행 |
 
 ---
 
@@ -69,7 +78,8 @@ ecs-map/
 ├─ tests/  run_all.sh · parse_test.js(규칙 수치) · ui_test.js(화면 · 저장소 판정) · fixtures/weekly_anon.xlsx(익명화 주간회의, 검사 기준)
 ├─ tools/  parse_weekly.py(파이썬 검증 원형, 참고용)
 ├─ dist/index.html(빌드, git 제외) · releases/(버전별 사본)
-└─ apps_script/ (STEP 3 예정) Code.gs · parse.js 복사 · index.html
+├─ docs/구글세팅/  원격 세팅 가이드 v2(html) · Code_원격세팅용.gs · build_guide.py · mock_test.js(가짜 구글 환경 검사)
+└─ gas/ (v0.6 예정) assemble.py --gas 산출 — Code.gs · parse.js · index.html, .clasp.json · .github/workflows/(검사 · /dev · 운영 배포)
 ```
 
 | 모듈 | 하는 일 |
@@ -98,3 +108,11 @@ tests/run_all.sh                         # 전체 검사 — ALL PASS 여야 완
 node tests/parse_test.js                 # 규칙만
 python3 -I tools/parse_weekly.py <엑셀> out   # 파이썬 원형으로 교차 확인
 ```
+
+## 7. 회사 GitHub 이전 뒤 작업 방식 (준비 — 이전 전까지는 현행)
+- **수정은 PR로만.** `main`에 직접 push하지 않는다(보호 규칙: PR · 검사 통과 필수). 작업 브랜치 → 2.2의 ①~④ → PR.
+- **요청한 것만.** 차장님 요청 양식: [바꿀 화면] · [지금 모습] · [바꾸고 싶은 모습] · [건드리지 말 것]. 범위 밖은 PR 설명에 “제안”으로만 적는다.
+- **실데이터 금지.** 실명 · 실제 고객사 · 원본 시트 내용을 코드 · PR · 이슈 · 대화에 붙이지 않는다. 검사는 익명화 fixtures만. 실데이터는 구글(데이터 시트 · 드라이브) 안에만 있다.
+- **배포는 사람이.** Merge = 테스트 주소(/dev)만. 실제 주소(/exec)는 Actions의 [운영 배포]를 사람이 눌러야 한다. Claude는 [운영 배포]를 실행하지 않는다.
+- **비밀값.** `CLASPRC_JSON` 등 Secret 값을 읽거나 출력 · 기록하지 않는다. `.clasprc.json`은 커밋 금지(.gitignore).
+- **함수 이름 고정.** Apps Script의 `weeklySync`(수요일 트리거) · `doGet`(웹 앱)은 이름을 바꾸지 않는다.

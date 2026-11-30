@@ -20,3 +20,8 @@ tests/run_all.sh                         # 검사 (ALL PASS 필수)
 
 ## 웹 테스트 배포 (Vercel)
 `vercel.json` — `build/VERSION`의 데모 빌드(`releases/ECS_MAP_<버전>_demo.html`) 한 장만 `dist/index.html`로 올린다. 문서 · 엑셀 등 다른 파일은 공개되지 않는다. main에 push하면 자동 배포.
+
+## 구글 운영 전환 (준비 중)
+- 원격 세팅 가이드 v2: `docs/구글세팅/ECS_MAP_원격세팅가이드_v2.html` — 1차 구글 세팅(원본 시트 · 데이터 시트 · Apps Script · 웹 앱), 2차 회사 GitHub 이전 · 자동 배포 · Claude(회사 Team) 연결
+- 1차 세팅 코드 `docs/구글세팅/Code_원격세팅용.gs` 검사: `node docs/구글세팅/mock_test.js docs/구글세팅/Code_원격세팅용.gs`
+- Vercel 테스트 배포는 운영 전환 때 정리한다.
