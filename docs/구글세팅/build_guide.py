@@ -84,6 +84,7 @@ add(0, 'record', '세팅 기록표 만들기',
 데이터 시트 ID (ECS MAP 데이터):
 스크립트 ID:
 웹 앱 주소 (/exec):
+웹 앱 배포 ID (AKfycb…):
 접속 계정 표시 확인 (Y/N):
 [2차] 날짜: 2026-  -
 차장님 GitHub 아이디:
@@ -91,6 +92,7 @@ add(0, 'record', '세팅 기록표 만들기',
 GitHub 조직 이름:
 저장소 주소: https://github.com/<조직 이름>/ecsproject
 CLASPRC_JSON 등록 (Y/N):
+변수 SCRIPT_ID · DEPLOYMENT_ID 등록 (Y/N):
 Claude ↔ GitHub 연결 (Y/N):
 메모: ''', '코치 PC 메모장 (원격 화면 아님)', '코치')
     + table(['무엇', '어디서 찾나'], [
@@ -211,6 +213,7 @@ add(4, 'deploy', '웹 앱 첫 배포 — 주소 만들기',
         '<b>다음 사용자 인증 정보로 실행</b>: <b>나 (차장님 메일)</b>',
         '<b>액세스 권한이 있는 사용자</b>: <b>[회사 도메인] 내 모든 사용자</b>',
         '<b>배포</b> › (처음이면 액세스 승인) › <b>웹 앱 URL</b> [복사] → 기록표.',
+        '같은 완료 창(또는 ' + path('배포 › 배포 관리') + ')의 <b>배포 ID</b> [복사] → 기록표. 자동 배포가 이 ID로 같은 주소에 새 버전을 연결합니다.',
     ])
     + card('4-1', '배포 설명', 'v0.0 준비 중 화면 (원격 세팅)', '새 배포 › 설명 칸')
     + note('why', '이 주소는 앞으로도 <b>바뀌지 않습니다</b>. 2차 이후에는 GitHub Actions의 [운영 배포]가 같은 주소에 새 버전을 연결합니다.')
@@ -277,12 +280,16 @@ add(6, 'clasp', '자동 배포 로그인 정보 등록 (차장님 PC · 1회)',
         'clasp 로그인 카드를 붙여 Enter → 열리는 브라우저에서 <b>차장님 회사 계정</b> 선택 › <b>허용</b>. “Logged in” 문구가 나오면 성공.',
         '로그인 정보 복사 카드를 붙여 Enter — 내용이 클립보드에 복사됩니다(화면에는 안 나옴).',
         'GitHub 저장소 ' + path('Settings › Secrets and variables › Actions › New repository secret') + ' › Name에 카드 붙이기 › Secret 칸에 <b>Ctrl+V</b> › <b>Add secret</b>.',
+        '같은 화면의 <b>Variables</b> 탭 › <b>New repository variable</b>를 두 번: 이름 카드 + 값은 기록표의 <b>스크립트 ID</b> · <b>웹 앱 배포 ID</b>.',
         '<b>PC의 로그인 파일 삭제</b> 카드를 붙여 Enter.',
+        '저장소 <b>Actions</b> 탭에서 가장 최근 <b>검사</b> 실행의 <b>Re-run all jobs</b> → “테스트 주소(/dev)에 반영”이 초록색이면 연결 성공.',
     ])
     + card('6-1', 'Node.js 설치 (PowerShell)', 'winget install --id OpenJS.NodeJS.LTS -e --accept-source-agreements --accept-package-agreements', '차장님 PC PowerShell')
-    + card('6-2', 'clasp 로그인 (PowerShell)', 'npx -y @google/clasp login', '차장님 PC PowerShell (새로 연 창)')
+    + card('6-2', 'clasp 로그인 (PowerShell)', 'npx -y @google/clasp@2.4.2 login', '차장님 PC PowerShell (새로 연 창)')
     + card('6-3', '로그인 정보를 클립보드로 (PowerShell)', 'Get-Content "$env:USERPROFILE\\.clasprc.json" -Raw | Set-Clipboard', '차장님 PC PowerShell')
     + card('6-4', 'Secret 이름', 'CLASPRC_JSON', 'GitHub › New repository secret › Name')
+    + card('6-8', '저장소 변수 이름 ① — 값: 스크립트 ID', 'SCRIPT_ID', 'GitHub › Variables › New repository variable › Name')
+    + card('6-9', '저장소 변수 이름 ② — 값: 웹 앱 배포 ID', 'DEPLOYMENT_ID', 'GitHub › Variables › New repository variable › Name')
     + card('6-5', 'PC의 로그인 파일 삭제 (PowerShell)', 'Remove-Item "$env:USERPROFILE\\.clasprc.json"; Set-Clipboard -Value " "', '차장님 PC PowerShell')
     + note('why', 'GitHub Actions가 이 로그인 정보로 <b>차장님 계정 이름으로</b> Apps Script에 코드를 올리고 배포합니다. 그래서 웹 앱 실행 계정이 바뀌지 않습니다.')
     + note('trap', '이 정보는 차장님 계정의 Apps Script · 드라이브 일부에 접근할 수 있습니다. <b>GitHub Secret 말고는 어디에도 남기지 않습니다</b>(메신저 · 메일 · 메모장 금지). 차장님 비밀번호를 바꾸면 이 단계를 다시 합니다.'))
@@ -302,7 +309,7 @@ add(6, 'practice', '연습 — 문구 하나 고쳐 운영까지',
     steps([
         'claude.ai/code에서 저장소를 고르고 연습 요청 카드를 붙여 보냅니다.',
         'Claude가 PR을 만들면 GitHub PR 화면에서 <b>검사(Checks) 초록색</b>을 확인하고 <b>Merge</b>.',
-        '테스트 주소(/dev)에서 문구가 바뀌었는지 확인합니다.',
+        '테스트 주소(/dev)에서 문구가 바뀌었는지 확인합니다. 주소는 Apps Script ' + path('배포 › 배포 테스트 › 웹 앱 URL') + '(편집자만 열림).',
         '저장소 <b>Actions › 운영 배포 › Run workflow</b> → 실제 웹 앱 주소에서 확인.',
     ])
     + card('6-6', '연습 요청 (Claude에 붙이기)', '''@CLAUDE.md 를 지켜 줘.
@@ -347,6 +354,8 @@ add(7, 'trouble', '문제가 생기면',
         ['Claude에서 저장소가 안 보임', 'GitHub 앱 설치 때 저장소 미선택 · 조직 승인 대기', '조직 ' + path('Settings › GitHub Apps › Claude › Configure') + '에서 ecsproject 추가'],
         ['claude.ai/code 메뉴가 없음', 'Team 좌석에 Claude Code 꺼짐', 'Team 관리자에게 사용 요청'],
         ['Actions 배포 실패 · “invalid_grant”', '로그인 정보 만료(비밀번호 변경 등)', '24단계 다시 → Secret 덮어쓰기'],
+        ['Actions “SCRIPT_ID · DEPLOYMENT_ID가 필요합니다”', '저장소 변수 미등록', '24단계 Variables 두 개 등록'],
+        ['자동 실행이 갑자기 멈춤 · “승인 필요”', '새 버전이 구글 권한을 더 요구', 'Apps Script 편집기에서 setupAll 한 번 실행 → 차장님 허용 (권한 범위는 v0.6과 같게 유지 — CLAUDE.md)'],
     ])
     + note('tip', '오류 화면은 <b>실행 로그 전체를 캡처</b>해 코치에게 보내 주시면 원인을 바로 찾을 수 있습니다.'))
 
@@ -365,9 +374,9 @@ S.head.append(extra)
 meta = S.new_tag('meta'); meta['name'] = 'claude:viewport-fit-sides'; meta['content'] = 'cover'; S.head.insert(0, meta)
 
 hero = S.select_one('.hero-in'); hero.clear()
-hero.append(f('<p class="brandmark">ECS 인력 가동 맵 · GOOGLE · GITHUB 원격 세팅 가이드 v2</p><h1>복사하고, 붙여 넣고,<br>구글과 회사 GitHub에 자리를 만듭니다</h1>'
+hero.append(f('<p class="brandmark">ECS 인력 가동 맵 · GOOGLE · GITHUB 원격 세팅 가이드 v2.1</p><h1>복사하고, 붙여 넣고,<br>구글과 회사 GitHub에 자리를 만듭니다</h1>'
               '<p class="lede">강현주 차장님 PC에 원격으로 두 번 접속합니다. 1차는 원본 시트 정리 → 저장소 → Apps Script → 웹 앱 주소, 2차는 회사 GitHub 이전 → 자동 배포 → 차장님 Claude 연결입니다. 이 가이드를 코치 화면에 띄워 두고 [복사하기] → 원격 화면에서 Ctrl+V로 따라갑니다.</p>'
-              '<div class="chips"><span class="chip">1차 약 1시간 · 2차 약 1시간</span><span class="chip">' + str(len(sections)) + '개 단계 · ' + str(len(cards)) + '개 입력 카드</span><span class="chip">로그인 · 권한 승인은 차장님 직접</span><span class="chip">2026.11.30 기준 · v2</span></div>'
+              '<div class="chips"><span class="chip">1차 약 1시간 · 2차 약 1시간</span><span class="chip">' + str(len(sections)) + '개 단계 · ' + str(len(cards)) + '개 입력 카드</span><span class="chip">로그인 · 권한 승인은 차장님 직접</span><span class="chip">2026.11.30 기준 · v2.1 (앱 v0.6)</span></div>'
               '<div class="hero-acts"><a class="linkbtn" href="#prep">사전 확인부터</a><a class="linkbtn ghost" href="#accounts">계정 구성</a><a class="linkbtn ghost" href="#gh-account">2차 시작</a><a class="linkbtn ghost" href="#trouble">문제가 생기면</a></div>'
               '<div class="levelpath"><a class="lv" href="#prep">준비</a><span class="lv-arrow">›</span><a class="lv" href="#roster">원본 시트</a><span class="lv-arrow">›</span><a class="lv" href="#editor">Apps Script</a><span class="lv-arrow">›</span><a class="lv" href="#deploy">웹 앱</a><span class="lv-arrow">›</span><a class="lv" href="#gh-org">회사 GitHub</a><span class="lv-arrow">›</span><a class="lv" href="#claude">Claude</a></div>'))
 
@@ -385,7 +394,7 @@ for i, (part, id, title, body) in enumerate(sections, 1):
         S.main.append(f('<div class="part"><span class="part-n">' + n + '</span><h2 class="part-t">' + t + '</h2><p class="part-d">' + d + '</p></div>')); nav.append(f('<p class="toc-part">' + n + ' · ' + t + '</p>')); prev = part
     S.main.append(f('<section class="sec" id="' + id + '"><h2><span class="h2n">' + f'{i:02}' + '</span>' + title + '</h2>' + body + '<label class="donebox"><input type="checkbox" data-progress="' + id + '"> 이 단계 완료</label></section>'))
     nav.append(f('<a href="#' + id + '"><b>' + f'{i:02}' + '</b>' + title + '</a>'))
-S.main.append(f('<footer><p class="brandword">ECS MAP</p><p>ECS 인력 가동 맵 · 구글 · GitHub 원격 세팅 가이드 v2 · 2026.11.30<br>구글 · GitHub · Claude 화면의 메뉴 이름 · 위치는 업데이트에 따라 조금 다를 수 있습니다.</p></footer>'))
+S.main.append(f('<footer><p class="brandword">ECS MAP</p><p>ECS 인력 가동 맵 · 구글 · GitHub 원격 세팅 가이드 v2.1 · 2026.11.30 · 앱 v0.6<br>구글 · GitHub · Claude 화면의 메뉴 이름 · 위치는 업데이트에 따라 조금 다를 수 있습니다.</p></footer>'))
 
 for s in list(S.find_all('script')): s.decompose()
 for img in list(S.find_all('img')): img.decompose()

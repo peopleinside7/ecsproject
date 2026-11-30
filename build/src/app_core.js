@@ -17,7 +17,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
       save(json) { localStorage.setItem(KEY, json); } },
     gas: { name: 'gas', async: true,
       call(fn, arg) { return new Promise((ok, no) => { google.script.run.withSuccessHandler(ok).withFailureHandler(e => no(e instanceof Error ? e : new Error((e && e.message) || String(e))))[fn](arg); }); },
-      load() { return this.call('ecsLoad').then(r => (r ? (typeof r === 'string' ? JSON.parse(r) : r) : null)); },
+      load() { return this.call('ecsLoad').then(r => { const o = r ? (typeof r === 'string' ? JSON.parse(r) : r) : null; if (o && 'state' in o && 'me' in o) { M.me = o.me; return o.state; } return o; }); },   // v0.6: { state, me }
       save(json) { return this.call('ecsSave', json); } }
   };
   M.store = (typeof google !== 'undefined' && google.script && google.script.run) ? M.stores.gas : M.stores.local;

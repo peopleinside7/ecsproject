@@ -7,3 +7,5 @@ tools/pii_names.txt
 *.zip
 
 .clasprc.json
+/gas/
+/.clasp.json

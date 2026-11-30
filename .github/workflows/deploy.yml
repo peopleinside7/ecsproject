@@ -1,0 +1,76 @@
+# 운영 배포 (v0.6) — 사람이 Actions 탭에서 [Run workflow]를 눌러야만 실행된다. Claude는 실행하지 않는다 (CLAUDE.md 7장)
+# - 되돌릴 버전을 비우면: main 최신 코드 검사 → Apps Script 새 버전 → 웹 앱 배포(DEPLOYMENT_ID, 주소 그대로)
+# - 되돌릴 버전 번호를 넣으면: 코드 올리기 없이 그 Apps Script 버전으로 웹 앱을 다시 연결
+# 필요: 저장소 변수 SCRIPT_ID · DEPLOYMENT_ID, Secret CLASPRC_JSON (운영 담당 계정)
+name: 운영 배포
+on:
+  workflow_dispatch:
+    inputs:
+      rollback:
+        description: '되돌릴 Apps Script 버전 번호 (비우면 main 최신 코드를 새 버전으로 배포)'
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    name: 실제 주소(/exec) 배포
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 입력 확인
+        env:
+          ROLLBACK: ${{ github.event.inputs.rollback }}
+          SCRIPT_ID: ${{ vars.SCRIPT_ID }}
+          DEPLOYMENT_ID: ${{ vars.DEPLOYMENT_ID }}
+        run: |
+          [[ "$ROLLBACK" =~ ^[0-9]*$ ]] || { echo "::error::되돌릴 버전은 숫자만 넣으세요"; exit 1; }
+          test -n "$SCRIPT_ID" -a -n "$DEPLOYMENT_ID" || { echo "::error::저장소 변수 SCRIPT_ID · DEPLOYMENT_ID가 필요합니다"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 배포 전 전체 검사
+        if: github.event.inputs.rollback == ''
+        run: npm i --no-save --no-package-lock playwright@1.64.0 && npx playwright install --with-deps chromium && bash tests/run_all.sh
+      - name: Apps Script 빌드
+        run: cd build && python3 assemble.py --gas
+      - name: clasp 로그인 정보 (Secret — 출력하지 않음)
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ vars.SCRIPT_ID }}
+        run: |
+          test -n "$CLASPRC_JSON" || { echo "::error::저장소 Secret CLASPRC_JSON이 없습니다"; exit 1; }
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          printf '{"scriptId":"%s","rootDir":"gas"}' "$SCRIPT_ID" > .clasp.json
+      - name: 배포
+        env:
+          ROLLBACK: ${{ github.event.inputs.rollback }}
+          DEPLOYMENT_ID: ${{ vars.DEPLOYMENT_ID }}
+        run: |
+          set -euo pipefail
+          CLASP="npx -y @google/clasp@2.4.2"
+          VER=$(tr -d '[:space:]' < build/VERSION)
+          if [ -n "$ROLLBACK" ]; then
+            $CLASP deploy -i "$DEPLOYMENT_ID" -V "$ROLLBACK" -d "되돌림 → Apps Script 버전 $ROLLBACK"
+            echo "### 되돌림 완료 — Apps Script 버전 $ROLLBACK" >> "$GITHUB_STEP_SUMMARY"
+          else
+            $CLASP push --force
+            OUT=$($CLASP version "$VER")
+            echo "$OUT"
+            N=$(echo "$OUT" | grep -oE '[0-9]+' | tail -1)
+            test -n "$N" || { echo "::error::Apps Script 버전 번호를 읽지 못했습니다"; exit 1; }
+            $CLASP deploy -i "$DEPLOYMENT_ID" -V "$N" -d "$VER"
+            echo "### 배포 완료 — $VER (Apps Script 버전 $N). 되돌릴 때는 이전 버전 번호를 넣고 다시 실행" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: 로그인 정보 지우기
+        if: always()
+        run: rm -f ~/.clasprc.json .clasp.json

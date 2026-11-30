@@ -16,7 +16,14 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
   // 완료 메시지: "완료되었습니다 · 12팀 중 10팀 갱신 · 미갱신 R1 · R7 …"
   const syncMsg = res => { const all = Object.keys(res.sheetInfo).length, fr = all - res.kpi.stale.length; return `완료되었습니다 — ${res.week.replace(/-/g, '.')} 주차 · ${all}팀 중 ${fr}팀 갱신${res.kpi.stale.length ? ' · 미갱신 ' + res.kpi.stale.join(' · ') : ''} · 항목 ${res.records.length} · 프로젝트 ${res.projects.length} · 예비 ${res.kpi.benchFresh}명 · 오류 ${res.issues.length}건`; };
   // [주간 동기화]: 실제 운영은 Apps Script가 구글시트를 직접 읽는다. 프로토타입은 안내 뒤 엑셀을 올려 같은 정제를 돌린다
-  A.sync = () => M.modal({ title: '주간 동기화', ok: '엑셀 선택해서 동기화', body: `<div class="al" style="margin-bottom:12px"><span class="ai">${M.ICON.sync}</span><div><b>실제 운영</b>: 이 버튼을 누르면 강현주 차장 계정의 스크립트(Apps Script)가 팀장 구글시트 ${(M.cur() && M.cur().R_TEAMS.length) || 12}개를 직접 읽어 정제하고, "완료되었습니다 · ○○팀 중 ○○팀 갱신"을 띄웁니다. 매주 수요일 10:30에는 자동으로 돌아갑니다.</div></div>
+  // v0.6 서버 모드: [주간 동기화] = Apps Script가 원본 구글시트를 직접 읽어 정제 · 저장 (syncNow). 성공 문구는 서버 응답 뒤
+  A.syncServer = () => {
+    if (M.pending) return M.toast('저장 중이에요 — 잠시 뒤 다시 눌러 주세요.', 'warn');
+    M.pending++; M.toast('원본 구글시트를 읽어 정제하는 중이에요…', '', 15000);
+    return M.stores.gas.call('syncNow').then(r => { const o = typeof r === 'string' ? JSON.parse(r) : r; M.S = M.normalize(o.state) || M.blank(); M.ui.week = M.weeks().pop() || null; M.ui.tab = 'projects'; M.render(); M.toast(o.summary, 'ok', 6000); },
+      e => M.toast('동기화하지 못했어요: ' + (e.message || e), 'bad', 7000)).then(() => { M.pending--; });
+  };
+  A.sync = () => M.store.async ? A.syncServer() : M.modal({ title: '주간 동기화', ok: '엑셀 선택해서 동기화', body: `<div class="al" style="margin-bottom:12px"><span class="ai">${M.ICON.sync}</span><div><b>실제 운영</b>: 이 버튼을 누르면 강현주 차장 계정의 스크립트(Apps Script)가 팀장 구글시트 ${(M.cur() && M.cur().R_TEAMS.length) || 12}개를 직접 읽어 정제하고, "완료되었습니다 · ○○팀 중 ○○팀 갱신"을 띄웁니다. 매주 수요일 10:30에는 자동으로 돌아갑니다.</div></div>
       <p style="margin:0 0 6px"><b>지금(프로토타입)</b>: 구글시트가 연결되기 전이라, 주간회의 구글시트를 <b>엑셀(.xlsx)로 내려받아</b> 올리면 같은 정제가 실행됩니다. 전체 파일이든 팀 시트 하나든 올릴 수 있어요.</p>
       <p class="note" style="margin:0">올릴 주차: ${M.ui.upWeek ? M.ui.upWeek.replace(/-/g, '.') + ' 주차에 합치기' : '파일 작성일로 새 주차 (관리자 › 주간업무 관리에서 바꿀 수 있음)'}</p>`, onOk: () => { A.pick(); } });
   A.pick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls'; inp.onchange = () => { const f = inp.files[0]; if (!f) return; f.arrayBuffer().then(b => ingest(b, f.name)).catch(e => M.toast('엑셀을 읽지 못했어요: ' + e.message, 'bad')); }; document.body.appendChild(inp); inp.click(); setTimeout(() => inp.remove(), 60000); };
@@ -40,7 +47,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
   A.userDel = el => { if (M.S.settings.users.filter(u => u.role === '관리자').length <= 1 && (M.S.settings.users.find(u => u.email === el.dataset.id) || {}).role === '관리자') return M.toast('관리자는 최소 1명 남겨야 해요.', 'warn'); M.commit('권한을 지웠어요.', () => { M.S.settings.users = M.S.settings.users.filter(u => u.email !== el.dataset.id); M.log('권한 삭제', el.dataset.id); }); M.render(); };
   A.scope = el => { M.commit('열람 범위를 바꿨어요.', () => { M.S.settings.leaderScope = el.value; }); M.render(); };
   A.preview = () => { M.ui.role = 'viewer'; M.ui.tab = 'projects'; M.render(); window.scrollTo(0, 0); M.toast('대표 · 팀장에게 보이는 보고용 화면이에요. 상단 [관리자로 돌아가기]로 복귀.', '', 3500); };
-  A.previewOff = () => { M.ui.role = 'admin'; M.render(); };
+  A.previewOff = () => { if (M.locked) return; M.ui.role = 'admin'; M.render(); };
   A.tab = el => { M.ui.tab = el.dataset.id; M.render(); };
   A.adm = el => { M.ui.adm = el.dataset.id; M.render(); };
   // 관리자 공통: 엑셀 양식 다운 · 일괄 업로드
@@ -90,7 +97,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
   document.addEventListener('dragover', ev => { ev.preventDefault(); }); document.addEventListener('drop', ev => { ev.preventDefault(); const f = ev.dataTransfer && ev.dataTransfer.files[0]; if (f && /\.xlsx?$/i.test(f.name)) f.arrayBuffer().then(b => ingest(b, f.name)); });
   // 시작: local은 바로, gas(Apps Script)는 서버에서 불러온 뒤 그린다. 저장 중에 창을 닫으면 경고
   M.start = function () {
-    const go = s => { M.S = s || M.blank(); M.ui.week = M.weeks().pop() || null; M.render(); };
+    const go = s => { M.S = s || M.blank(); M.ui.week = M.weeks().pop() || null; if (M.me && M.me.role && M.me.role !== '관리자') { M.ui.role = 'viewer'; M.locked = true; } M.render(); };   // v0.6: 열람자는 보고용 화면에 고정
     if (!M.store.async) return go(M.load());
     document.getElementById('app').innerHTML = '<div class="boot" data-k="boot">불러오는 중…</div>';
     M.loadAsync().then(go, e => { document.getElementById('app').innerHTML = '<div class="boot bad" data-k="boot">데이터를 불러오지 못했어요 — 새로고침해 주세요. (' + h(e.message || e) + ')</div>'; });

@@ -30,7 +30,7 @@
 ### 2.2 작업이 끝날 때마다 5단계
 ```
 ① build/VERSION 올리기
-② cd build && python3 assemble.py --demo     # dist/index.html + releases/ECS_MAP_<버전>_demo.html
+② cd build && python3 assemble.py --demo     # dist/index.html + releases/ECS_MAP_<버전>_demo.html  (run_all.sh가 --gas도 함께 빌드)
 ③ tests/run_all.sh                           # ALL PASS 아니면 커밋하지 않는다
 ④ CHANGELOG.md 맨 위에 항목 (요청 · 바꾼 것 · 함께 고친 것 · 검사 · 되돌리기)
 ⑤ git add -A && git commit -m "vX.Y.Z: <요약>" && git tag vX.Y.Z
@@ -73,13 +73,15 @@
 ecs-map/
 ├─ CLAUDE.md · CHANGELOG.md · README.md
 ├─ docs/   PRD v1.1(html) · 기획서 v0.3(md, 사용자 폴더)
-├─ build/  VERSION · assemble.py(--demo: 익명화 엑셀 내장) · tokens.css · app.css · fonts.css · vendor/xlsx.mini.min.js
+├─ build/  VERSION · assemble.py(--demo: 익명화 엑셀 내장 · --gas: Apps Script 파일 → gas/) · tokens.css · app.css · fonts.css · vendor/xlsx.mini.min.js
+│   ├─ gas/  Code.js(서버: 세팅 · 권한 · ecsLoad/ecsSave/syncNow · weeklySync · 보고 탭 · doGet) · appsscript.json(서울 · V8 · 웹 앱 도메인 내)
 │   └─ src/  parse.js(정제 규칙, 순수 함수 — Apps Script와 공유) → app_core.js(상태 · 저장 · 엑셀 읽기) → app_ui.js(화면) → app_bind.js(이벤트, 마지막)
-├─ tests/  run_all.sh · parse_test.js(규칙 수치) · ui_test.js(화면 · 저장소 판정) · adapter_test.js(가짜 Apps Script 서버 모드, v0.5) · fixtures/weekly_anon.xlsx(익명화 주간회의, 검사 기준)
+├─ tests/  run_all.sh · parse_test.js(규칙 수치) · ui_test.js(화면 · 저장소 판정) · adapter_test.js(가짜 Apps Script 화면 모드 · 열람자 잠금 · 서버 동기화) · gas_test.js(가짜 구글로 서버 실행 — 정제 수치 · 권한 · 저장 · 보고 탭 · 크기) · fixtures/weekly_anon.xlsx(익명화 주간회의, 검사 기준)
 ├─ tools/  parse_weekly.py(파이썬 검증 원형, 참고용)
 ├─ dist/index.html(빌드, git 제외) · releases/(버전별 사본)
 ├─ docs/구글세팅/  원격 세팅 가이드 v2(html) · Code_원격세팅용.gs · build_guide.py · mock_test.js(가짜 구글 환경 검사)
-└─ gas/ (v0.6 예정) assemble.py --gas 산출 — Code.gs · parse.js · index.html, .clasp.json · .github/workflows/(검사 · /dev · 운영 배포)
+├─ gas/  (빌드 산출, git 제외) 00_parse.js · 01_app_core.js · Code.js · appsscript.json · index.html
+└─ .github/workflows/  ci.yml(검사 → main이면 /dev 반영) · deploy.yml([운영 배포] 사람이 실행 · 되돌림 버전 번호)
 ```
 
 | 모듈 | 하는 일 |
@@ -98,6 +100,7 @@ ecs-map/
 - **색은 `tokens.css` 변수만.** 이모지 아이콘 금지(인라인 SVG `ICON`). 한 화면에 `btn-primary`는 하나.
 - **실명 · 실제 고객사명을 코드 · 문서 · 검사에 쓰지 않는다.** 검사 데이터는 익명화본(`[인력NN]` · `[고객사NN]`). `assemble.py`가 `tools/pii_names.txt`(있으면)와 대조한다.
 - **판정은 화면이 아니라 저장소.** 검사는 버튼을 누른 뒤 `localStorage['ecs_map_v1']`(로컬) 또는 가짜 서버 저장소(`window.__srv.data`, adapter_test)를 본다.
+- **서버(Apps Script) 규칙 (v0.6).** 앱 상태의 기준은 드라이브 `state.json`, 데이터 시트 탭은 사람이 보는 사본(권한 탭만 예외 — 접근 기준). 서버 함수는 맨 앞에서 `require_()`로 권한을 확인한다. 함수 이름(`setupAll` · `weeklySync` · `doGet` · `ecsLoad` · `ecsSave` · `syncNow`)과 **구글 권한 범위(스프레드시트 · 드라이브 · 트리거 · 이메일 주소)** 를 바꾸지 않는다 — 새 서비스(메일 · 캘린더 등)를 쓰면 소유자가 다시 승인할 때까지 수요일 자동 실행이 멈추므로 **먼저 사용자 승인**. `parse.js` · `app_core.js`는 서버에서도 돌므로 맨 바깥(로드 시점)에서 DOM · localStorage를 쓰지 않는다.
 - **저장은 어댑터로만.** `localStorage`를 직접 부르지 않는다 — `M.save` · `M.commit` · `M.afterSave`만 쓴다. 성공 문구를 저장 전에 띄우지 않는다.
 - **"저장됐다"는 저장이 끝난 뒤에만.** 되돌릴 수 없는 동작은 `M.commit` 안에서.
 
@@ -107,6 +110,7 @@ cd build && python3 assemble.py --demo   # 데모 빌드(익명화 엑셀 내장
 cd build && python3 assemble.py          # 데이터 없는 빌드(배포 · 강현주 차장 실제 엑셀용)
 tests/run_all.sh                         # 전체 검사 — ALL PASS 여야 완료
 node tests/parse_test.js                 # 규칙만
+cd build && python3 assemble.py --gas && node ../tests/gas_test.js   # Apps Script 서버만
 python3 -I tools/parse_weekly.py <엑셀> out   # 파이썬 원형으로 교차 확인
 ```
 

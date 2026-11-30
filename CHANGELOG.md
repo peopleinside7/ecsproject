@@ -4,6 +4,20 @@
 
 ---
 
+## v0.6.0 — 2026-11-30 11:10
+- 요청: v0.6 진행 — Apps Script 서버 코드 · 자동 배포 (구글 운영 전환 계획 2단계)
+- 바꾼 것:
+  - `build/gas/Code.js` (새): 세팅(setupAll · 탭 · 연결 확인 · 수요일 트리거 — 원격 1차 코드와 같음) · **권한**([권한] 탭, 등록 안 된 계정은 거부, 저장 · 동기화는 관리자만, 열람자에게 권한 목록 · 기록 안 보냄) · **저장**(드라이브 `state.json`, 잠금) · **정제**(원본 구글시트 직접 읽기 → 화면과 같은 `parse.js` · `runWeek` → 저장 · 보고 탭 9개 · 주차 스냅샷 `week_*.json`, ERP 탭 제외, 행 끝 빈칸 덜기) · **웹 앱**(doGet, 권한 없으면 안내 화면)
+  - `build/gas/appsscript.json`: 서울 · V8 · 웹 앱 = 배포한 계정으로 실행 · 회사 도메인 내 사용자
+  - `build/assemble.py --gas` → `gas/`(00_parse.js · 01_app_core.js · Code.js · appsscript.json · index.html, git 제외)
+  - 화면(서버 모드): 불러올 때 내 권한(me) 받기 · 열람자는 보고용 화면에 고정(관리자 · 돌아가기 · 동기화 버튼 없음) · [주간 동기화] = 서버 정제(syncNow), 완료 문구는 응답 뒤
+  - `.github/workflows/ci.yml`(검사 → main이고 변수 SCRIPT_ID가 있으면 clasp push = /dev) · `deploy.yml`([운영 배포] 사람이 실행 · 배포 전 검사 · 되돌릴 버전 번호 입력)
+  - 원격 가이드 v2.1: 배포 ID 기록 · 저장소 변수 SCRIPT_ID · DEPLOYMENT_ID · clasp@2.4.2 고정 · 오류 2건 추가
+- 함께 고친 것: 없음
+- 검사: run_all.sh ALL PASS — `gas_test.js` 추가(가짜 구글로 서버 실행: 정제 235 · 91 · 20 · 미갱신 R1 R31 R7 / 2주차 234 · R1 R7, ERP 제외, 권한 거부 · 열람자 · 관리자, 저장 · 사전 · 권한 탭, 관리자 0명 막음, 전체 리스트 없으면 저장 안 함, state.json 2주 566KB) · `adapter_test.js`에 서버 동기화 · 실패 · 열람자 잠금 5건 추가
+- 확인 못 한 것: 실제 구글(Apps Script · clasp · Actions 배포)에서는 아직 실행하지 않았다 — 원격 1차 · 2차에서 처음 확인. state.json은 주당 약 300KB(1년 약 15MB) — 1년 넘게 쌓이면 오래된 주차 정리가 필요
+- 되돌리기: git checkout v0.5.0 또는 releases/ECS_MAP_v0.5.0_demo.html
+
 ## v0.5.0 — 2026-11-30 10:55
 - 요청: 회사 GitHub 이전 · 구글 운영 전환 준비 — 코드 작업을 미리 해 v0.5로 (운영 전환 계획 1단계: 저장소 어댑터 분리)
 - 바꾼 것:

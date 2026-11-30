@@ -10,6 +10,7 @@ const FAKE = () => {
     return arg => setTimeout(() => {
       const s = window.__srv;
       if (k === 'ecsLoad') { s.loads++; return ok && ok(s.data); }
+      if (k === 'syncNow') { s.syncs = (s.syncs || 0) + 1; return s.fail ? no && no(new Error('원본 시트를 읽지 못했어요(가짜)')) : ok && ok(JSON.stringify({ state: JSON.parse(s.data), summary: '완료되었습니다 — 서버 동기화(가짜)', me: { email: 'a@co.kr', role: '관리자' } })); }
       if (k === 'ecsSave') { if (s.fail) return no && no(new Error('서버 오류(가짜)')); s.saves++; s.data = arg; return ok && ok(true); }
       no && no(new Error('없는 함수 ' + String(k)));
     }, window.__srv.delay);
@@ -44,6 +45,23 @@ const FAKE = () => {
   await p.waitForTimeout(900);
   const fail = await p.evaluate(() => ({ ov: Object.keys(MAP.S.overrides).length, toast: (document.querySelector('.tst-w') || {}).textContent || '', pending: MAP.pending }));
   ok(fail.ov === before && /저장하지 못했어요/.test(fail.toast) && !/이 값이 우선합니다/.test(fail.toast) && fail.pending === 0, '저장 실패 → 서버 상태로 되돌림 · 실패 안내: ' + JSON.stringify({ ...fail, toast: fail.toast.slice(0, 30) }));
+  // v0.6 [주간 동기화] = 서버 정제(syncNow): 성공 문구는 응답 뒤 · 실패 안내
+  await p.evaluate(() => { window.__srv.fail = false; window.__srv.delay = 600; MAP.ui.tab = 'projects'; MAP.render(); });
+  await p.click('[data-act=sync]'); await p.waitForTimeout(200);
+  const sy0 = await p.evaluate(() => ({ modal: !!document.getElementById('ov'), toast: (document.querySelector('.tst-w') || {}).textContent || '', pending: MAP.pending }));
+  ok(!sy0.modal && sy0.pending === 1 && /정제하는 중/.test(sy0.toast), '서버 모드 [주간 동기화] → 엑셀 창 없이 서버 정제 시작: ' + JSON.stringify(sy0));
+  await p.waitForTimeout(900);
+  ok(await p.evaluate(() => window.__srv.syncs === 1 && MAP.pending === 0 && /서버 동기화\(가짜\)/.test((document.querySelector('.tst-w') || {}).textContent || '')), '서버 응답 뒤 완료 문구');
+  await p.evaluate(() => { window.__srv.fail = true; }); await p.click('[data-act=sync]'); await p.waitForTimeout(1000);
+  ok(/동기화하지 못했어요/.test(await p.evaluate(() => (document.querySelector('.tst-w') || {}).textContent || '')), '서버 정제 실패 안내');
+  // v0.6 열람자: 서버가 me.role = 열람 → 보고용 화면 고정, 관리자 메뉴 · 돌아가기 없음
+  const keep = await p.evaluate(() => window.__srv.data);
+  const pv = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); pv.on('pageerror', e => errs.push('pageerror ' + e.message));
+  await pv.addInitScript(FAKE); await pv.addInitScript(d => { window.__srv.data = JSON.stringify({ state: JSON.parse(d), me: { email: 'ceo@co.kr', role: '열람(전체)' } }); }, keep);
+  await pv.goto(URL); await pv.waitForTimeout(700);
+  const vw = await pv.evaluate(() => ({ locked: MAP.locked, role: MAP.ui.role, kpis: !!document.querySelector('.kpis'), admin: !!document.querySelector('[data-act=tab][data-id=admin]'), back: !!document.querySelector('[data-act=previewOff]'), sync: !!document.querySelector('[data-act=sync]') }));
+  ok(vw.locked && vw.role === 'viewer' && vw.kpis && !vw.admin && !vw.back && !vw.sync, '열람자 → 대시보드만, 관리자 · 동기화 · 돌아가기 없음: ' + JSON.stringify(vw));
+  await pv.evaluate(() => MAP.ACT.previewOff()); ok(await pv.evaluate(() => MAP.ui.role === 'viewer'), '열람자는 관리자로 전환 불가');
   // 불러오기 실패 화면
   const p2 = await (await b.newContext()).newPage();
   await p2.addInitScript(FAKE); await p2.addInitScript(() => { window.google.script.run = { withSuccessHandler() { return this; }, withFailureHandler(f) { this.f = f; return this; }, ecsLoad() { setTimeout(() => this.f(new Error('권한 없음')), 50); } }; });

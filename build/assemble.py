@@ -1,11 +1,14 @@
 # -*- coding: utf-8 -*-
 """ECS 인력 가동 맵 — 한 장 HTML 빌드. python3 assemble.py [--demo]
    --demo: 익명화 주간회의 엑셀(tests/fixtures/weekly_anon.xlsx)을 base64로 내장 → [데모 데이터] 버튼
+   --gas : Apps Script 프로젝트 파일(v0.6) → gas/ (00_parse.js · 01_app_core.js · Code.js · appsscript.json · index.html). 데모 데이터 없음, git 제외
    산출: dist/index.html · releases/ECS_MAP_<버전>[_demo].html"""
-import os, sys, re, base64, subprocess, json
+import os, sys, re, base64, subprocess, json, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); B = os.path.join(ROOT, 'build')
 ver = open(os.path.join(B, 'VERSION'), encoding='utf-8').read().strip()
 demo = '--demo' in sys.argv
+gas = '--gas' in sys.argv
+if gas and demo: print('--gas와 --demo는 같이 쓸 수 없어요'); sys.exit(1)
 ORDER = ['parse.js', 'app_core.js', 'app_ui.js', 'app_bind.js']   # 의존성 순서 — 바꾸지 말 것
 rd = lambda p: open(os.path.join(B, p), encoding='utf-8').read()
 css = rd('fonts.css') + '\n' + rd('tokens.css') + '\n' + rd('app.css')
@@ -37,6 +40,20 @@ if os.path.exists(pii):
     for n in open(pii, encoding='utf-8').read().split():
         if len(n) >= 2 and n in js: bad.append('실명 ' + n[0] + '*' * (len(n) - 1))
 if bad: print('개인정보 검사 실패:', ', '.join(bad)); sys.exit(1)
+if gas:   # Apps Script: 서버 파일(정제 · 상태 코드는 화면과 같은 원본) + 화면(index.html). releases 사본은 만들지 않는다
+    G = os.path.join(ROOT, 'gas'); shutil.rmtree(G, ignore_errors=True); os.makedirs(G)
+    head = 'var MAP = (typeof MAP !== \'undefined\') ? MAP : {}; MAP.VER = %s; MAP.DEMO = false;\n' % json.dumps(ver)
+    srv = {'00_parse.js': head + rd('src/parse.js'), '01_app_core.js': rd('src/app_core.js'), 'Code.js': rd('gas/Code.js')}
+    for n, s in srv.items():
+        s = s.replace('if (typeof module !== \'undefined\') module.exports = MAP;', '')
+        chk = os.path.join(ROOT, '.build_check.js'); open(chk, 'w', encoding='utf-8').write(s)
+        r = subprocess.run(['node', '--check', chk], capture_output=True, text=True); os.remove(chk)
+        if r.returncode: print('문법 오류', n, r.stderr); sys.exit(1)
+        open(os.path.join(G, n), 'w', encoding='utf-8', newline='\n').write(s)
+    shutil.copy(os.path.join(B, 'gas', 'appsscript.json'), os.path.join(G, 'appsscript.json'))
+    open(os.path.join(G, 'index.html'), 'w', encoding='utf-8', newline='\n').write(html)
+    print('OK %s gas → gas/ (화면 %.2f MB · 서버 %d개 파일)' % (ver, len(html) / 1e6, len(srv)))
+    sys.exit(0)
 out = os.path.join(ROOT, 'dist', 'index.html'); os.makedirs(os.path.dirname(out), exist_ok=True)
 open(out, 'w', encoding='utf-8').write(html)
 rel = os.path.join(ROOT, 'releases', 'ECS_MAP_%s%s.html' % (ver, '_demo' if demo else '')); os.makedirs(os.path.dirname(rel), exist_ok=True)

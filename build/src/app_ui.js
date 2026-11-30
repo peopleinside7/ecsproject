@@ -47,7 +47,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
       <a class="sb-i ${on('projects')}" data-act="tab" data-id="projects">${ICON.grid}<span class="t">전사 프로젝트 현황</span></a>
       <a class="sb-i ${on('bench')}" data-act="tab" data-id="bench">${ICON.people}<span class="t">예비 인력 (Bench)</span></a>
       <div class="sb-card"><b>매주 수요일 10:00 마감</b><p>팀장 주간회의 시트가 10:30에 자동 정제됩니다. 프로토타입에서는 [관리자 › 업로드]로 엑셀을 올려 주세요.</p></div>
-      ${M.ui.role === 'viewer' ? `<a class="sb-i" data-act="previewOff">${ICON.cog}<span class="t">관리자로 돌아가기</span></a>` : `<div class="sb-sec">관리</div>
+      ${M.ui.role === 'viewer' ? (M.locked ? '' : `<a class="sb-i" data-act="previewOff">${ICON.cog}<span class="t">관리자로 돌아가기</span></a>`) : `<div class="sb-sec">관리</div>
       <a class="sb-i ${on('admin')}" data-act="tab" data-id="admin">${ICON.shieldL}<span class="t">관리자 (Admin)</span>${W && W.issues.length ? `<span class="b b-danger">${W.issues.length}</span>` : ''}</a>`}
       <div class="sb-ft">ECS 인력 가동 맵 ${h(M.VER)}<br>보안 필터링 · 금액/단가 차단</div></aside>`;
   }
@@ -57,7 +57,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
     return `<header class="top"><div><h1>전사 프로젝트 & 인력 가동 대시보드</h1></div><div class="today"><small>TODAY</small><b>${tday}</b></div><span class="sp"></span>
       <span class="pill hdonly">${ICON.shield} 보안 필터링 적용 (금액/단가 차단)</span>
       ${weeks.length ? weekCtl(W, weeks) : ''}
-      ${M.ui.role === 'viewer' ? `<button class="btn" data-act="previewOff">${ICON.cog} 관리자로 돌아가기</button>` : `<button class="btn btn-primary" data-act="sync">${ICON.upload} 주간 동기화</button>`}</header>`;
+      ${M.ui.role === 'viewer' ? (M.locked ? '' : `<button class="btn" data-act="previewOff">${ICON.cog} 관리자로 돌아가기</button>`) : `<button class="btn btn-primary" data-act="sync">${ICON.upload} 주간 동기화</button>`}</header>`;
   }
   const ltxt = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? String(iso).slice(0, 16) : d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };   // 보는 사람 시간대
   const DOW = ['일', '월', '화', '수', '목', '금', '토'];
