@@ -4,6 +4,18 @@
 
 ---
 
+## v0.5.0 — 2026-11-30 10:55
+- 요청: 회사 GitHub 이전 · 구글 운영 전환 준비 — 코드 작업을 미리 해 v0.5로 (운영 전환 계획 1단계: 저장소 어댑터 분리)
+- 바꾼 것:
+  - `build/src/app_core.js`: 저장을 **저장소 어댑터**로 분리 — `M.stores.local`(지금처럼 브라우저 localStorage) · `M.stores.gas`(Apps Script `google.script.run` → `ecsLoad` / `ecsSave`, 서버 함수는 v0.6). `google.script.run`이 있으면 자동으로 gas
+  - 서버(gas) 모드: 저장은 순서대로 보내고 **성공 문구는 서버 응답 뒤에만**(`M.afterSave`), 실패하면 안내 후 서버의 마지막 상태로 다시 불러옴. 저장 중 창 닫기 경고
+  - `build/src/app_bind.js`: 시작 시 gas면 「불러오는 중…」 → 서버 데이터로 그림(실패 안내). 주간 동기화 · 일괄 업로드 완료 문구도 저장 뒤에
+  - `build/app.css`: 시작 · 불러오기 실패 문구(`.boot`, 토큰 색)
+  - 로컬 모드(지금 화면 · Vercel 데모)는 동작 그대로
+- 함께 고친 것: 없음
+- 검사: run_all.sh ALL PASS — `tests/adapter_test.js` 추가(가짜 Apps Script로 서버 모드 시작 · 응답 전 완료 문구 없음 · 서버 저장 · localStorage 미사용 · 새로고침 복원 · 저장 실패 시 되돌림 · 불러오기 실패 안내 · google 없으면 로컬 7건). 완료 문구를 저장 전에 띄우게 바꾸면 실패하는 것 확인
+- 되돌리기: git checkout v0.4.7 또는 releases/ECS_MAP_v0.4.7_demo.html
+
 ## v0.4.7 — 2026-11-10 14:15
 - 요청: 입퇴사에 따른 [전체 리스트] 관리 — 1단계(구글시트 「주간회의_FY26」에 [전체 리스트] 탭을 두고 인사 담당이 수정)로 앱에 반영
 - 바꾼 것:

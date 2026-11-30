@@ -1,4 +1,4 @@
-/* app_core.js — 상태 · 저장(localStorage) · 엑셀 읽기 · 정제 실행 · 토스트/모달. 프로토타입은 브라우저 저장, 실제 운영은 보고용 시트(Apps Script). */
+/* app_core.js — 상태 · 저장(저장소 어댑터: localStorage | Apps Script) · 엑셀 읽기 · 정제 실행 · 토스트/모달. 프로토타입은 브라우저 저장, 실제 운영은 보고용 시트(Apps Script). */
 var MAP = (typeof MAP !== 'undefined') ? MAP : {};
 (function (M) {
   'use strict';
@@ -7,11 +7,37 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
   M.DEFAULT_USERS = [{ email: 'hr-admin@회사도메인', name: '인사팀 담당(강현주 차장)', role: '관리자' }, { email: 'ceo@회사도메인', name: '대표', role: '열람(전체)' }, { email: 'leader-r2@회사도메인', name: 'R2 팀장', role: '열람(전체)' }];
   M.ROLES = ['관리자', '열람(전체)', '열람(자기 팀)'];
   M.blank = () => ({ v: 1, weeks: {}, dict: {}, overrides: {}, benchAdj: {}, settings: { leaderScope: 'all', excludeDepts: ['A', 'B', 'F', 'P'], deadline: '수요일 10:00', users: M.DEFAULT_USERS.map(u => Object.assign({}, u)) }, log: [] });
-  M.load = function () { try { const r = localStorage.getItem(KEY); if (!r) return null; const s = JSON.parse(r); const b = M.blank(); Object.keys(b).forEach(k => { if (s[k] === undefined) s[k] = b[k]; }); Object.keys(b.settings).forEach(k => { if (s.settings[k] === undefined) s.settings[k] = b.settings[k]; }); return s; } catch (e) { return null; } };
-  M.save = function () { localStorage.setItem(KEY, JSON.stringify(M.S)); };
+  // ---------- 저장소 어댑터 (v0.5) ----------
+  // local = 브라우저 localStorage (프로토타입 · Vercel 테스트) · gas = Apps Script 서버(google.script.run → ecsLoad / ecsSave, 서버 함수는 v0.6)
+  // 규칙: “저장됐다”는 저장소가 끝났다고 답한 뒤에만. gas는 비동기라 성공 문구를 서버 응답 뒤에 띄우고, 실패하면 서버 상태로 다시 불러온다.
+  M.normalize = function (s) { if (!s) return null; const b = M.blank(); Object.keys(b).forEach(k => { if (s[k] === undefined) s[k] = b[k]; }); Object.keys(b.settings).forEach(k => { if (s.settings[k] === undefined) s.settings[k] = b.settings[k]; }); return s; };
+  M.stores = {
+    local: { name: 'local', async: false,
+      load() { const r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; },
+      save(json) { localStorage.setItem(KEY, json); } },
+    gas: { name: 'gas', async: true,
+      call(fn, arg) { return new Promise((ok, no) => { google.script.run.withSuccessHandler(ok).withFailureHandler(e => no(e instanceof Error ? e : new Error((e && e.message) || String(e))))[fn](arg); }); },
+      load() { return this.call('ecsLoad').then(r => (r ? (typeof r === 'string' ? JSON.parse(r) : r) : null)); },
+      save(json) { return this.call('ecsSave', json); } }
+  };
+  M.store = (typeof google !== 'undefined' && google.script && google.script.run) ? M.stores.gas : M.stores.local;
+  M.load = function () { if (M.store.async) return null; try { return M.normalize(M.store.load()); } catch (e) { return null; } };   // 동기(local) 전용
+  M.loadAsync = function () { try { return Promise.resolve(M.store.load()).then(M.normalize); } catch (e) { return Promise.reject(e); } };
+  M.pending = 0; M.lastSave = Promise.resolve(true); let queue = Promise.resolve();
+  M.save = function () {   // local: 바로 저장(실패하면 throw) · gas: 순서대로 보내고 Promise<boolean>
+    const json = JSON.stringify(M.S);
+    if (!M.store.async) { M.store.save(json); M.lastSave = Promise.resolve(true); return M.lastSave; }
+    M.pending++;
+    M.lastSave = queue = queue.then(() => M.store.save(json)).then(() => true, e => {
+      M.toast('서버에 저장하지 못했어요 — 서버에 있는 마지막 상태로 다시 불러옵니다. (' + (e.message || e) + ')', 'bad', 6000);
+      return M.loadAsync().then(s => { M.S = s || M.blank(); if (M.ui.week && !M.S.weeks[M.ui.week]) M.ui.week = M.weeks().pop() || null; if (M.render) M.render(); }, () => {}).then(() => false);
+    }).then(r => { M.pending--; return r; });
+    return M.lastSave;
+  };
+  M.afterSave = fn => M.lastSave.then(ok => { if (ok) fn(); });   // 성공 문구는 저장 응답 뒤에만
   M.commit = function (msg, fn) {   // 저장이 끝난 뒤에만 성공 (ECS Campus 규칙 그대로)
     const snap = JSON.stringify(M.S);
-    try { const r = fn(); M.save(); if (msg) M.toast(msg, 'ok'); return r === undefined ? true : r; }
+    try { const r = fn(); M.save(); if (msg) M.afterSave(() => M.toast(msg, 'ok')); return r === undefined ? true : r; }
     catch (e) { M.S = JSON.parse(snap); M.toast(e.message || '처리하지 못했어요.', 'bad'); return false; }
   };
   M.log = (action, detail) => { M.S.log.push({ at: new Date().toISOString().slice(0, 16).replace('T', ' '), action, detail: detail || '' }); if (M.S.log.length > 500) M.S.log.splice(0, M.S.log.length - 500); };

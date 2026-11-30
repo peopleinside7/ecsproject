@@ -75,7 +75,7 @@ ecs-map/
 ├─ docs/   PRD v1.1(html) · 기획서 v0.3(md, 사용자 폴더)
 ├─ build/  VERSION · assemble.py(--demo: 익명화 엑셀 내장) · tokens.css · app.css · fonts.css · vendor/xlsx.mini.min.js
 │   └─ src/  parse.js(정제 규칙, 순수 함수 — Apps Script와 공유) → app_core.js(상태 · 저장 · 엑셀 읽기) → app_ui.js(화면) → app_bind.js(이벤트, 마지막)
-├─ tests/  run_all.sh · parse_test.js(규칙 수치) · ui_test.js(화면 · 저장소 판정) · fixtures/weekly_anon.xlsx(익명화 주간회의, 검사 기준)
+├─ tests/  run_all.sh · parse_test.js(규칙 수치) · ui_test.js(화면 · 저장소 판정) · adapter_test.js(가짜 Apps Script 서버 모드, v0.5) · fixtures/weekly_anon.xlsx(익명화 주간회의, 검사 기준)
 ├─ tools/  parse_weekly.py(파이썬 검증 원형, 참고용)
 ├─ dist/index.html(빌드, git 제외) · releases/(버전별 사본)
 ├─ docs/구글세팅/  원격 세팅 가이드 v2(html) · Code_원격세팅용.gs · build_guide.py · mock_test.js(가짜 구글 환경 검사)
@@ -85,7 +85,7 @@ ecs-map/
 | 모듈 | 하는 일 |
 |---|---|
 | parse.js | 시트 유형 A~E 인식 · 항목 분리 · 프로젝트/담당자/상태/사업영역 추출 · 표준명 사전 적용 · 예비 인력 · 팀 가동률 · KPI. **브라우저 · node · Apps Script에서 같은 파일** |
-| app_core.js | `M.S` 상태(weeks · dict · overrides · settings · log) · localStorage · `M.commit`(저장 뒤에만 성공) · 엑셀 → 그리드(ERP 제외, 날짜 셀 → YYYY-MM-DD) · 주차 스냅샷 |
+| app_core.js | `M.S` 상태(weeks · dict · overrides · settings · log) · **저장소 어댑터**(`M.store` = local: localStorage | gas: `google.script.run` → `ecsLoad`/`ecsSave`, v0.5) · `M.commit`(저장 뒤에만 성공 — gas는 `M.afterSave`로 서버 응답 뒤 문구) · 엑셀 → 그리드(ERP 제외, 날짜 셀 → YYYY-MM-DD) · 주차 스냅샷 |
 | app_ui.js | 상단 바 · KPI 4 · 차트 2(막대 · 도넛 SVG) · 필터 · 탭(프로젝트 · 예비 · 파견(2차, 비활성) · 운영자) · 모달 |
 | app_bind.js | 이벤트 위임 · 파일 올리기/끌어놓기 · 데모 · 사전 등록 · 다시 정제 · 보고용 7탭 엑셀 내보내기 |
 
@@ -97,7 +97,8 @@ ecs-map/
 - **`parse.js`는 순수 함수.** DOM · localStorage · XLSX를 쓰지 않는다 — Apps Script에 그대로 올라가야 한다.
 - **색은 `tokens.css` 변수만.** 이모지 아이콘 금지(인라인 SVG `ICON`). 한 화면에 `btn-primary`는 하나.
 - **실명 · 실제 고객사명을 코드 · 문서 · 검사에 쓰지 않는다.** 검사 데이터는 익명화본(`[인력NN]` · `[고객사NN]`). `assemble.py`가 `tools/pii_names.txt`(있으면)와 대조한다.
-- **판정은 화면이 아니라 저장소.** 검사는 버튼을 누른 뒤 `localStorage['ecs_map_v1']`을 본다.
+- **판정은 화면이 아니라 저장소.** 검사는 버튼을 누른 뒤 `localStorage['ecs_map_v1']`(로컬) 또는 가짜 서버 저장소(`window.__srv.data`, adapter_test)를 본다.
+- **저장은 어댑터로만.** `localStorage`를 직접 부르지 않는다 — `M.save` · `M.commit` · `M.afterSave`만 쓴다. 성공 문구를 저장 전에 띄우지 않는다.
 - **"저장됐다"는 저장이 끝난 뒤에만.** 되돌릴 수 없는 동작은 `M.commit` 안에서.
 
 ## 6. 자주 쓰는 명령

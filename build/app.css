@@ -132,3 +132,5 @@ a{color:var(--brand)}.hide{display:none!important}.sp{flex:1}
   .sb-logo{border:0;height:52px;padding:0 4px;margin:0}.sb-logo img{height:24px;width:auto;object-fit:contain}.sb-ft{display:none}.sb-i{width:auto;white-space:nowrap;padding:7px 10px;gap:6px}.sb-i span.t{display:inline}.sb-i svg{width:16px;height:16px}
   .top{padding:0 14px;height:auto;min-height:56px;gap:8px;position:static;flex-wrap:wrap;padding:8px 14px}.today{border:0;padding:0 4px;margin:0}.today b{font-size:12.5px}.top .sub,.top .pill.hdonly{display:none}.wk{order:3;width:100%}.wk-c{flex:1}.top h1{font-size:15px}.wrap{padding:14px 14px 80px}.kpis{grid-template-columns:1fr 1fr}.kpi .v{font-size:24px}.sum{max-width:220px}.chart{height:170px}}
 @media print{.sb,.top .btn,.filters,.tst-w,.ov{display:none!important}body{background:#fff}.card,.kpi,.bc{box-shadow:none;break-inside:avoid}}
+/* v0.5: 서버(Apps Script) 모드 시작 · 불러오기 실패 */
+.boot{padding:48px 24px;color:var(--tx2);font-size:15px}.boot.bad{color:var(--danger)}

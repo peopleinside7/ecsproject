@@ -10,7 +10,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
     const ok = M.commit(null, () => { let sheets = opt.sheets || M.readXlsx(buf); if (opt.only) { const o = {}; opt.only.forEach(n => { if (sheets[n]) o[n] = sheets[n]; }); sheets = o; }
       res = M.runWeek(sheets, target, name); M.log('주간 동기화', name + (opt.only ? ' [' + opt.only.join(',') + ']' : '') + ' → ' + res.week); });
     if (ok === false) return null;
-    if (!opt.quiet) { if (!opt.stay) M.ui.tab = 'projects'; M.render(); M.toast(syncMsg(res), 'ok', 5000); }
+    if (!opt.quiet) { if (!opt.stay) M.ui.tab = 'projects'; M.render(); M.afterSave(() => M.toast(syncMsg(res), 'ok', 5000)); }
     return res;
   }
   // 완료 메시지: "완료되었습니다 · 12팀 중 10팀 갱신 · 미갱신 R1 · R7 …"
@@ -47,7 +47,7 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
   A.tplDown = el => { const k = el.dataset.kind; xlsx(M.templateSheets(k), `인력가동맵_${k === 'weekly' ? '팀주간회의양식' : M.TPL[k].name + '_양식'}.xlsx`); };
   A.bulkUp = el => { const k = el.dataset.kind; if (k === 'weekly') return A.pick(); const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls';
     inp.onchange = () => { const f = inp.files[0]; if (!f) return; f.arrayBuffer().then(b => { const wb = XLSX.read(b, { type: 'array' }); const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: null }).slice(1); let n = 0;
-      const ok = M.commit(null, () => { n = M.bulkApply(k, rows); M.log('일괄 업로드', M.TPL[k].name + ' ' + n + '건 (' + f.name + ')'); }); if (ok !== false) { M.render(); M.toast(`${M.TPL[k].name} ${n}건 반영${n ? '' : ' — 양식(머리글 · 값)을 확인해 주세요'}`, n ? 'ok' : 'warn', 3500); } }).catch(e => M.toast('엑셀을 읽지 못했어요: ' + e.message, 'bad')); };
+      const ok = M.commit(null, () => { n = M.bulkApply(k, rows); M.log('일괄 업로드', M.TPL[k].name + ' ' + n + '건 (' + f.name + ')'); }); if (ok !== false) { M.render(); M.afterSave(() => M.toast(`${M.TPL[k].name} ${n}건 반영${n ? '' : ' — 양식(머리글 · 값)을 확인해 주세요'}`, n ? 'ok' : 'warn', 3500)); } }).catch(e => M.toast('엑셀을 읽지 못했어요: ' + e.message, 'bad')); };
     document.body.appendChild(inp); inp.click(); setTimeout(() => inp.remove(), 60000); };
   // 예비 인력 관리
   A.benchAdd = () => { const name = (document.getElementById('bn').value || '').trim(), note = (document.getElementById('bnote').value || '').trim(); const W = M.cur(); if (!W) return;
@@ -88,6 +88,13 @@ var MAP = (typeof MAP !== 'undefined') ? MAP : {};
   document.addEventListener('input', ev => { const el = ev.target; if (el.matches('input[data-act=q]')) A.q(el); });
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document.getElementById('ov')) { M.closeModal(); M.render(); } });
   document.addEventListener('dragover', ev => { ev.preventDefault(); }); document.addEventListener('drop', ev => { ev.preventDefault(); const f = ev.dataTransfer && ev.dataTransfer.files[0]; if (f && /\.xlsx?$/i.test(f.name)) f.arrayBuffer().then(b => ingest(b, f.name)); });
-  M.start = function () { M.S = M.load() || M.blank(); M.ui.week = M.weeks().pop() || null; M.render(); };
+  // 시작: local은 바로, gas(Apps Script)는 서버에서 불러온 뒤 그린다. 저장 중에 창을 닫으면 경고
+  M.start = function () {
+    const go = s => { M.S = s || M.blank(); M.ui.week = M.weeks().pop() || null; M.render(); };
+    if (!M.store.async) return go(M.load());
+    document.getElementById('app').innerHTML = '<div class="boot" data-k="boot">불러오는 중…</div>';
+    M.loadAsync().then(go, e => { document.getElementById('app').innerHTML = '<div class="boot bad" data-k="boot">데이터를 불러오지 못했어요 — 새로고침해 주세요. (' + h(e.message || e) + ')</div>'; });
+  };
+  window.addEventListener('beforeunload', ev => { if (M.pending > 0) { ev.preventDefault(); ev.returnValue = ''; } });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', M.start); else M.start();
 })(MAP);
